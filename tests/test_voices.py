@@ -13,7 +13,6 @@ from pipeline.voices import (
     KOKORO_FILE_SIZES,
     MELO_REQUIRED_FILES,
     MELO_VOICE,
-    MELO_VOICE_LABEL,
     SAPI_VOICE,
     LocalVoiceSynthesizer,
     available_voice_choices,
@@ -148,20 +147,15 @@ class VoiceCatalogTests(unittest.TestCase):
             self.assertIn(
                 ("kokoro_v1_0:af_heart", "扩展 · 英文 Heart"), en_choices
             )
+            melo_dir = root / "melo-tts-zh_en"
+            _install_dummy_melo(melo_dir)
+            self.assertTrue(is_melo_installed(melo_dir))
             unified = available_unified_voice_choices(
                 default_dir, voice_library_dir=library_dir
             )
             unified_ids = [voice_id for voice_id, _ in unified]
             self.assertEqual(unified[0], (AUTO_VOICE, AUTO_VOICE_LABEL))
             self.assertNotIn(MELO_VOICE, unified_ids)
-            melo_dir = root / "melo-tts-zh_en"
-            self.assertFalse(is_melo_installed(melo_dir))
-            _install_dummy_melo(melo_dir)
-            self.assertTrue(is_melo_installed(melo_dir))
-            unified = available_unified_voice_choices(
-                default_dir, voice_library_dir=library_dir
-            )
-            self.assertEqual(unified[1], (MELO_VOICE, MELO_VOICE_LABEL))
             self.assertIn("kokoro:zf_001", unified_ids)
             self.assertIn("kokoro:af_maple", unified_ids)
             self.assertIn("kokoro_v1_0:zf_xiaobei", unified_ids)

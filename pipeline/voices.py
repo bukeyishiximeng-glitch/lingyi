@@ -27,7 +27,6 @@ DEFAULT_VOICE_DIR = MODEL_ROOT / "kokoro-v1_1"
 VOICE_LIBRARY_DIR = MODEL_ROOT / "voices"
 MELO_MODEL_DIR = MODEL_ROOT / "melo-tts-zh_en"
 MELO_VOICE = "melo:zh_en"
-MELO_VOICE_LABEL = "MeloTTS · 中英混合女声"
 KOKORO_GAME_LEXICON = Path(__file__).with_name("kokoro-game-lexicon.txt")
 MELO_REQUIRED_FILES = (
     "model.onnx",
@@ -356,9 +355,6 @@ def available_unified_voice_choices(
     choices: list[tuple[str, str]] = [
         (AUTO_VOICE, AUTO_VOICE_LABEL)
     ]
-    melo_dir = Path(voice_dir).parent / "melo-tts-zh_en"
-    if is_melo_installed(melo_dir):
-        choices.append((MELO_VOICE, MELO_VOICE_LABEL))
     seen: set[str] = set()
     for language in ("zh", "en"):
         for voice_id, label in available_voice_choices(

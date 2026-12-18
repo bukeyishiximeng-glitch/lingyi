@@ -2,13 +2,17 @@ param(
     [ValidatePattern('^[A-Za-z0-9_-]+$')]
     [string]$Name = "LingYi",
     [ValidatePattern('^\d+\.\d+\.\d+$')]
-    [string]$Version = "0.6.3"
+    [string]$Version = "0.6.8",
+    [switch]$LocalTest
 )
 
 $ErrorActionPreference = "Stop"
 $projectRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..")).Path
 $python = Join-Path $projectRoot ".venv\Scripts\python.exe"
 $distRoot = Join-Path $projectRoot "dist"
+if ($LocalTest) {
+    $distRoot = Join-Path $projectRoot "build\local-release"
+}
 $releaseRoot = Join-Path $distRoot "$Name-$Version-win64"
 $buildRoot = Join-Path $projectRoot "build\pyinstaller-$Name-$Version"
 $outputDir = Join-Path $releaseRoot $Name
@@ -19,9 +23,34 @@ if (-not (Test-Path -LiteralPath $python)) {
     throw "找不到项目虚拟环境中的 Python: $python"
 }
 
+Push-Location $projectRoot
+try {
+    & $python -X utf8 -c @'
+from pathlib import Path
+from app.release_check import check_licenses
+
+licenses = check_licenses(Path.cwd())
+print(licenses.name, licenses.detail)
+raise SystemExit(int(licenses.status == "error"))
+'@
+    if ($LASTEXITCODE -ne 0) {
+        throw "发布许可证预检未通过"
+    }
+} finally {
+    Pop-Location
+}
+
+$pythonLicense = & $python -c "from pathlib import Path; import sys; print(Path(sys.base_prefix) / 'LICENSE.txt')"
+if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $pythonLicense -PathType Leaf)) {
+    throw "找不到冻结运行时对应的 CPython 许可证"
+}
+
 $env:HF_HOME = Join-Path $projectRoot "models\whisper\huggingface"
 $env:HF_HUB_CACHE = Join-Path $projectRoot "models\whisper\huggingface\hub"
 $env:HUGGINGFACE_HUB_CACHE = $env:HF_HUB_CACHE
+$env:PIP_CACHE_DIR = "D:\codex\pip-cache"
+$env:TEMP = "D:\codex\temp"
+$env:TMP = "D:\codex\temp"
 
 New-Item -ItemType Directory -Path $distRoot -Force | Out-Null
 New-Item -ItemType Directory -Path (Join-Path $projectRoot "build") -Force | Out-Null
@@ -29,15 +58,27 @@ if ((Test-Path -LiteralPath $outputDir) -or (Test-Path -LiteralPath $zipPath)) {
     throw "版本输出已存在: $releaseRoot 或 $zipPath"
 }
 
+$whisperStage = Join-Path $buildRoot "whisper-$(New-Guid)"
+& $python (Join-Path $projectRoot "scripts\stage_portable_whisper.py") $whisperStage
+if ($LASTEXITCODE -ne 0) {
+    throw "faster-whisper 便携构建准备失败"
+}
+
 $addData = @(
     @("models\whisper\models--Systran--faster-whisper-small", "models\whisper\models--Systran--faster-whisper-small"),
-    @("models\argos\argos-packages", "models\argos\argos-packages"),
     @("models\kokoro-v1_1", "models\kokoro-v1_1"),
     @("pipeline\kokoro-game-lexicon.txt", "pipeline"),
-    @("models\melo-tts-zh_en", "models\melo-tts-zh_en"),
     @("scripts\sapi_tts_worker.ps1", "scripts"),
     @("virtual_audio\VBCABLE_Driver_Pack46.zip", "virtual_audio")
 )
+
+foreach ($package in @("translate-en_zh-1_9", "translate-zh_en-1_9")) {
+    $packageDir = "models\argos\argos-packages\$package"
+    foreach ($file in @("README.md", "metadata.json", "sentencepiece.model")) {
+        $addData += ,@("$packageDir\$file", $packageDir)
+    }
+    $addData += ,@("$packageDir\model", "$packageDir\model")
+}
 
 $args = @(
     "-m", "PyInstaller",
@@ -49,6 +90,7 @@ $args = @(
     "--distpath", $releaseRoot,
     "--workpath", $buildRoot,
     "--specpath", $buildRoot,
+    "--paths", $whisperStage,
     "--paths", $projectRoot
 )
 
@@ -59,13 +101,13 @@ foreach ($module in @(
     "sentencepiece",
     "sherpa_onnx",
     "webview",
-    "capture_system_or_process_audio",
-    "av"
+    "capture_system_or_process_audio"
 )) {
     $args += @("--collect-all", $module)
 }
 
 foreach ($module in @(
+    "av",
     "argostranslate",
     "spacy",
     "thinc",
@@ -101,17 +143,35 @@ foreach ($page in @("index.html", "desktop-bridge.js", "overlay.html", "overlay-
 $args += (Join-Path $projectRoot "app\launcher.py")
 
 Push-Location $projectRoot
+$previousPythonPath = $env:PYTHONPATH
 try {
+    $env:PYTHONPATH = $whisperStage
     & $python @args
     if ($LASTEXITCODE -ne 0) {
         throw "PyInstaller 构建失败，退出码: $LASTEXITCODE"
     }
 } finally {
+    $env:PYTHONPATH = $previousPythonPath
     Pop-Location
+}
+
+$multimediaFiles = Get-ChildItem -LiteralPath $outputDir -Recurse -Force |
+    Where-Object { $_.Name -match '^(?:av\.libs|av(?:codec|device|filter|format|util)[-.].*|sw(?:resample|scale)[-.].*|libx26[45].*)$' }
+if ($multimediaFiles) {
+    throw "便携包中检测到 PyAV 或 FFmpeg 文件"
 }
 
 Copy-Item -LiteralPath (Join-Path $projectRoot "THIRD_PARTY_NOTICES.md") -Destination (Join-Path $outputDir "THIRD_PARTY_NOTICES.md") -Force
 Copy-Item -LiteralPath (Join-Path $projectRoot "docs\package-readme.md") -Destination (Join-Path $outputDir "使用说明.md") -Force
+$Version | Set-Content -LiteralPath (Join-Path $outputDir "_internal\release-version.txt") -Encoding ASCII
+& $python (Join-Path $projectRoot "app\release_licenses.py") (Join-Path $projectRoot "THIRD_PARTY_NOTICES.md") (Join-Path $outputDir "third-party-licenses")
+if ($LASTEXITCODE -ne 0) {
+    throw "第三方许可证文件不完整"
+}
+Copy-Item -LiteralPath $pythonLicense -Destination (Join-Path $outputDir "third-party-licenses\CPython-LICENSE.txt")
+foreach ($license in @("lucide.txt", "argos-opus-cc-by-4.0.txt", "argos-models.txt")) {
+    Copy-Item -LiteralPath (Join-Path $projectRoot "docs\licenses\$license") -Destination (Join-Path $outputDir "third-party-licenses")
+}
 
 # Never include user credentials or personal history in the release folder.
 $forbiddenNames = @("app_settings.json", "history.json", ".env")
@@ -152,7 +212,11 @@ $zipHash = (Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash
 $folderSize = (Get-ChildItem -LiteralPath $outputDir -Recurse -File | Measure-Object Length -Sum).Sum
 $zipSize = (Get-Item -LiteralPath $zipPath).Length
 Write-Host ""
-Write-Host "发布完成:"
+if ($LocalTest) {
+    Write-Host "本地验证包已生成，仅供测试"
+} else {
+    Write-Host "发布包已生成"
+}
 Write-Host "  目录: $outputDir"
 Write-Host "  压缩包: $zipPath"
 Write-Host "  目录大小: $([math]::Round($folderSize / 1MB, 1)) MB"

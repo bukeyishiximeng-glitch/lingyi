@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ctypes
 import importlib.util
 import platform
 import shutil
@@ -12,6 +13,7 @@ from pathlib import Path
 from typing import Any, Callable, Iterable
 
 from audio.devices import enumerate_devices
+from app.release_licenses import collect_licenses
 from pipeline.voices import is_backend_installed
 from virtual_audio.routing import find_matching_input, is_virtual_device
 
@@ -300,6 +302,41 @@ def check_packaging_tools(
     )
 
 
+def check_licenses(project_root: Path) -> CheckResult:
+    name = "第三方许可证清单"
+    try:
+        packages, files = collect_licenses(project_root / "THIRD_PARTY_NOTICES.md")
+    except (OSError, IndexError, ValueError) as error:
+        return _result(name, "error", str(error))
+    issues = []
+    if packages:
+        issues.append("未安装：" + "、".join(packages))
+    if files:
+        issues.append("缺许可证原文：" + "、".join(files))
+    if issues:
+        return _result(name, "error", "；".join(issues))
+    return _result(name, "ok", "清单内 Python 组件均找到许可证文件")
+
+
+def check_ffmpeg_licenses() -> CheckResult:
+    name = "FFmpeg 分发许可"
+    try:
+        import av
+
+        vendor = Path(av.__file__).resolve().parent.parent / "av.libs"
+        codec = next(vendor.glob("avcodec-*.dll"))
+        get_configuration = ctypes.CDLL(str(codec)).avcodec_configuration
+        get_configuration.restype = ctypes.c_char_p
+        configuration = get_configuration().decode("ascii").split()
+    except (ImportError, AttributeError, OSError, StopIteration, UnicodeError) as error:
+        return _result(name, "error", f"无法核验 FFmpeg 构建配置：{error}")
+    flags = {"--enable-gpl", "--enable-nonfree", "--enable-libx264", "--enable-libx265"}
+    enabled = sorted(flags.intersection(configuration))
+    if enabled:
+        return _result(name, "error", "需核定再分发许可及对应源码：" + " ".join(enabled))
+    return _result(name, "ok", "未发现本检查所列的 GPL 或 nonfree 构建标记")
+
+
 def collect_release_checks(
     project_root: Path,
     *,
@@ -320,6 +357,8 @@ def collect_release_checks(
         check_virtual_audio(resolved_devices, device_error),
         check_signing_tools(which),
         check_packaging_tools(module_exists),
+        check_licenses(project_root),
+        check_ffmpeg_licenses(),
     ]
     return results
 

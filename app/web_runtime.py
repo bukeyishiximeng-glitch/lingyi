@@ -240,6 +240,7 @@ class DesktopController:
     def shutdown(self) -> None:
         if self._thread.is_alive():
             self.command("shutdown", None, wait=False)
+            self._thread.join()
 
     def get_state(self) -> dict[str, Any]:
         return copy.deepcopy(self._state)
@@ -1178,7 +1179,9 @@ def run_web_gui(auto_close_seconds: float = 0.0, debug: bool = False) -> int:
     controller.schedule_initial_overlay_hide()
 
     def on_closed() -> None:
-        controller.shutdown()
+        for auxiliary_window in (overlay_window, settings_window):
+            if auxiliary_window in webview.windows:
+                auxiliary_window.destroy()
 
     window.events.closed += on_closed
 

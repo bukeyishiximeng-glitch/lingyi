@@ -1,0 +1,20 @@
+Argos Open Technologies translation packages
+
+translate-en_zh-1_9.argosmodel and translate-zh_en-1_9.argosmodel
+Source: https://github.com/argosopentech/argospm-index/blob/main/index.json
+
+The Argos maintainer describes .argosmodel binaries as released under MIT/CC0:
+https://github.com/argosopentech/argos-translate/issues/533
+
+Both package READMEs identify the original models as OPUS-MT under CC BY 4.0.
+Argos packaged the models for use with Argos Translate. The original
+attribution in each package README is preserved alongside the model.
+
+Jörg Tiedemann and Santhosh Thottingal, “OPUS-MT — Building open translation
+services for the World,” EAMT 2020, Lisbon, Portugal.
+https://aclanthology.org/2020.eamt-1.61/
+CC BY 4.0: see argos-opus-cc-by-4.0.txt.
+
+The frozen application uses CTranslate2 and SentencePiece directly. The
+portable build includes the model, tokenizer, metadata and attribution
+from each Argos package. It omits the unused Stanza resources.
