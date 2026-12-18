@@ -302,6 +302,7 @@
       top: 0;
       z-index: 15;
       display: flex;
+      flex-wrap: wrap;
       min-height: 72px;
       align-items: center;
       justify-content: space-between;
@@ -310,6 +311,36 @@
       background: color-mix(in srgb, var(--bg) 90%, transparent);
       border-bottom: 1px solid var(--separator);
       backdrop-filter: saturate(150%) blur(18px);
+    }
+
+    .update-status {
+      flex: 0 0 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--separator);
+      border-radius: 11px;
+      background: var(--surface);
+      font-size: 0.8rem;
+    }
+
+    .update-status-line {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 4px 12px;
+    }
+
+    .update-status-detail {
+      color: var(--secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .update-status progress {
+      width: 100%;
+      height: 7px;
+      margin-top: 6px;
+      vertical-align: middle;
+      accent-color: var(--accent);
     }
 
     .page-heading {
@@ -2037,6 +2068,13 @@
             <svg class="icon" aria-hidden="true"><use href="#i-play"></use></svg>
             <span id="startLabel">开始翻译</span>
           </button>
+        </div>
+        <div class="update-status" id="updateStatus" hidden>
+          <div class="update-status-line">
+            <strong id="updateHeading" role="status"></strong>
+            <span class="update-status-detail" id="updateDetail"></span>
+          </div>
+          <progress id="updateProgress" max="100" aria-label="更新下载进度" aria-describedby="updateDetail" hidden></progress>
         </div>
       </header>
 

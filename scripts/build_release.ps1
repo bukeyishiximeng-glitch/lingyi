@@ -2,7 +2,7 @@ param(
     [ValidatePattern('^[A-Za-z0-9_-]+$')]
     [string]$Name = "LingYi",
     [ValidatePattern('^\d+\.\d+\.\d+$')]
-    [string]$Version = "0.6.8",
+    [string]$Version = "0.6.9",
     [switch]$LocalTest
 )
 
@@ -68,6 +68,7 @@ $addData = @(
     @("models\whisper\models--Systran--faster-whisper-small", "models\whisper\models--Systran--faster-whisper-small"),
     @("models\kokoro-v1_1", "models\kokoro-v1_1"),
     @("pipeline\kokoro-game-lexicon.txt", "pipeline"),
+    @("scripts\apply_update.ps1", "scripts"),
     @("scripts\sapi_tts_worker.ps1", "scripts"),
     @("virtual_audio\VBCABLE_Driver_Pack46.zip", "virtual_audio")
 )

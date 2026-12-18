@@ -12,7 +12,7 @@ from app.web_runtime import run_web_gui
 def main() -> int:
     updater = PortableUpdater(Path(sys.executable).resolve().parent)
     updater.start()
-    result = run_web_gui()
+    result = run_web_gui(updater=updater)
     updater.launch_pending()
     return result
 

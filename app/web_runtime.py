@@ -20,6 +20,7 @@ from urllib.parse import urlparse
 import webview
 
 from app.gui import APP_NAME, LANGUAGES, MODEL_ROOT, PROJECT_ROOT, TRANSLATORS, TranslatorApp
+from app.updater import PortableUpdater
 from overlay.window import OverlaySettings, load_settings, save_settings
 from virtual_audio.installer import PACKAGE_NAME, run_vb_cable_setup
 from virtual_audio.routing import virtual_audio_availability
@@ -59,7 +60,9 @@ KEY_CODES = {
 class OverlayBridgeServer:
     """Loopback-only JSON bridge for the native overlay windows."""
 
-    def __init__(self, controller: "DesktopController") -> None:
+    def __init__(
+        self, controller: "DesktopController", updater: PortableUpdater | None = None
+    ) -> None:
         owner = controller
 
         class Handler(http.server.BaseHTTPRequestHandler):
@@ -79,6 +82,8 @@ class OverlayBridgeServer:
                 route = urlparse(self.path).path
                 if route == "/app/state":
                     state = owner.get_state()
+                    if updater is not None:
+                        state["update"] = updater.get_status()
                 elif route == "/overlay/state":
                     state = owner.get_overlay_state()
                 else:
@@ -1094,13 +1099,15 @@ class DesktopController:
         return None, ""
 
 
-def run_web_gui(auto_close_seconds: float = 0.0, debug: bool = False) -> int:
+def run_web_gui(
+    auto_close_seconds: float = 0.0, debug: bool = False, *, updater: PortableUpdater | None = None
+) -> int:
     if not WEB_INDEX.is_file():
         raise FileNotFoundError(f"未找到界面文件：{WEB_INDEX}")
 
     controller = DesktopController()
     controller.start()
-    overlay_bridge = OverlayBridgeServer(controller)
+    overlay_bridge = OverlayBridgeServer(controller, updater)
     overlay_bridge.start()
     overlay_api_url = overlay_bridge.base_url
     main_url = f"{WEB_INDEX.as_uri()}#api={overlay_api_url}"

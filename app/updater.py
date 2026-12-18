@@ -14,6 +14,7 @@ import tempfile
 import threading
 import urllib.request
 import zipfile
+from collections.abc import Callable
 from pathlib import Path
 
 
@@ -86,13 +87,20 @@ def extract_update(archive: Path, target: Path, version: str) -> None:
         raise ValueError("更新包版本或目录结构不正确")
 
 
-def stage_update(update: tuple[str, str, str, int], destination: Path) -> Path:
+def stage_update(
+    update: tuple[str, str, str, int],
+    destination: Path,
+    on_progress: Callable[[str, int, int], None] | None = None,
+) -> Path:
     version, url, expected_digest, expected_size = update
     with tempfile.TemporaryDirectory(prefix=".lingyi-update-", dir=destination.parent) as directory:
         staging = Path(directory)
         archive = staging / "update.zip"
         digest = hashlib.sha256()
         received = 0
+        reported_percent = 0
+        if on_progress:
+            on_progress("downloading", received, expected_size)
         with urllib.request.urlopen(url, timeout=30) as source, archive.open("wb") as output:
             while block := source.read(1024 * 1024):
                 received += len(block)
@@ -100,9 +108,17 @@ def stage_update(update: tuple[str, str, str, int], destination: Path) -> Path:
                     raise ValueError("更新包大小与发布记录不符")
                 digest.update(block)
                 output.write(block)
+                percent = 100 * received // expected_size
+                if on_progress and percent > reported_percent:
+                    on_progress("downloading", received, expected_size)
+                    reported_percent = percent
+        if on_progress:
+            on_progress("verifying", received, expected_size)
         if received != expected_size or digest.hexdigest() != expected_digest:
             raise ValueError("更新包 SHA-256 校验失败")
         extracted = staging / "extracted"
+        if on_progress:
+            on_progress("extracting", received, expected_size)
         extract_update(archive, extracted, version)
         extracted.rename(destination)
     return destination / "LingYi"
@@ -112,6 +128,10 @@ class PortableUpdater:
     def __init__(self, app_dir: Path):
         self.app_dir = app_dir
         self.pending: Path | None = None
+        self._status: dict[str, str | int] = {}
+
+    def get_status(self) -> dict[str, str | int]:
+        return self._status.copy()
 
     @staticmethod
     def message(body: str, flags: int) -> int:
@@ -136,36 +156,52 @@ class PortableUpdater:
         version, _, _, size = update
         if self.message(f"发现 {version}，下载约 {size / 1024**2:.0f} MiB。现在下载？", 0x24) != 6:
             return
-        old_parent = self.app_dir.parent
-        release_parent = old_parent.parent if re.fullmatch(
-            r"LingYi-" + VERSION_PATTERN + "-win64", old_parent.name
-        ) else old_parent
-        destination = release_parent / f"LingYi-{version}-win64"
-        if destination.exists():
-            self.message("新版本目录已存在。请检查该目录中的聆译。", 0x40)
-            return
+        def report(phase: str, received: int, total: int) -> None:
+            self._status = {
+                "phase": phase, "version": version, "received": received, "total": total,
+            }
+
+        workspace = None
         try:
-            self.pending = stage_update(update, destination)
+            workspace = Path(tempfile.mkdtemp(prefix=".lingyi-update-", dir=self.app_dir))
+            self.pending = stage_update(update, workspace / "ready", report)
         except (OSError, ValueError, zipfile.BadZipFile, RuntimeError) as error:
+            if workspace is not None:
+                shutil.rmtree(workspace, ignore_errors=True)
+            report("failed", 0, size)
             self.message(f"更新未完成。\n{error}", 0x30)
             return
-        self.message("新版本已下载并验证。关闭当前聆译后将自动打开新版本。", 0x40)
+        report("ready", size, size)
+        self.message("新版本已下载并验证。关闭聆译后将在原位置更新并重新打开。", 0x40)
 
     def launch_pending(self) -> None:
         if self.pending is None:
             return
         old = self.app_dir / "_internal"
         new = self.pending / "_internal"
+        workspace = self.pending.parents[1]
         try:
-            for relative in ("config", "models/voices"):
+            for relative in ("config", "models/voices", "recordings"):
                 source = old / relative
                 if source.is_dir():
                     shutil.copytree(
                         source, new / relative, dirs_exist_ok=True,
                         ignore=shutil.ignore_patterns("webview"),
                     )
-            executable = self.pending / "LingYi.exe"
+            helper = workspace / "apply-update.ps1"
+            script = (old / "scripts" / "apply_update.ps1").read_text(encoding="utf-8")
+            helper.write_text(script, encoding="utf-8-sig")
+            version = (old / "release-version.txt").read_text(encoding="ascii").strip()
+            powershell = Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
             environment = {**os.environ, "PYINSTALLER_RESET_ENVIRONMENT": "1"}
-            subprocess.Popen([str(executable)], cwd=self.pending, env=environment)
+            subprocess.Popen(
+                [
+                    str(powershell), "-NoLogo", "-NoProfile", "-NonInteractive",
+                    "-ExecutionPolicy", "Bypass", "-File", str(helper),
+                    "-OwnerPid", str(os.getpid()), "-ExpectedVersion", version,
+                ],
+                cwd=workspace, env=environment, creationflags=subprocess.CREATE_NO_WINDOW,
+            )
         except OSError as error:
-            self.message(f"启动新版本或迁移数据失败。\n{error}", 0x30)
+            shutil.rmtree(workspace, ignore_errors=True)
+            self.message(f"无法准备原地更新。\n{error}", 0x30)

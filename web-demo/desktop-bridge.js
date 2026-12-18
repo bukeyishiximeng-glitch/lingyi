@@ -702,6 +702,7 @@
 
   function applyState(data) {
     state = data;
+    renderUpdate(data.update);
     document.body.dataset.runtimeReady = "true";
     const running = Boolean(data.running);
     const paused = running && Boolean(data.paused);
@@ -747,6 +748,43 @@
         showToast(data.status);
       }
       lastStatusSerial = data.statusSerial;
+    }
+  }
+
+  function renderUpdate(update) {
+    const panel = $("#updateStatus");
+    const labels = {
+      downloading: "正在下载更新",
+      verifying: "正在校验更新",
+      extracting: "正在解压更新",
+      ready: "更新已准备就绪",
+      failed: "更新下载未完成",
+    };
+    const label = labels[update?.phase];
+    panel.hidden = !label;
+    if (!label) return;
+
+    const heading = $("#updateHeading");
+    const title = `${label} · ${update.version}`;
+    if (heading.textContent !== title) heading.textContent = title;
+
+    const progress = $("#updateProgress");
+    const downloading = update.phase === "downloading";
+    progress.hidden = !downloading;
+    if (downloading) {
+      const mib = (bytes) => (bytes / 1048576).toFixed(1);
+      const percent = Math.floor(100 * update.received / update.total);
+      progress.value = percent;
+      $("#updateDetail").textContent =
+        `${mib(update.received)} / ${mib(update.total)} MiB · ${percent}%`;
+    } else {
+      const detail = {
+        verifying: "正在检查下载包的 SHA-256",
+        extracting: "正在准备新版文件",
+        ready: "关闭聆译后在原位置更新并重新打开",
+        failed: "重新启动聆译可再次检查更新",
+      };
+      $("#updateDetail").textContent = detail[update.phase];
     }
   }
 
