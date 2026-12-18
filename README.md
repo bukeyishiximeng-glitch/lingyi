@@ -128,10 +128,10 @@
 一条命令跑通「音频 → 识别 → 翻译 → 置顶半透明字幕窗」：
 
 ```powershell
-.\.venv\Scripts\python.exe -m app.main demo
+.\.venv\Scripts\python.exe -m app.main demo .\sample.wav
 ```
 
-默认使用内置英文样例，识别后翻译成中文并弹出字幕窗（8 秒后自动关闭）。不想弹窗可加 `--no-window`。也可以实时采集系统声音或某个软件再翻译：
+传入一段英文 WAV（例如 `sample.wav`），识别后翻译成中文并弹出字幕窗（8 秒后自动关闭）。不想弹窗可加 `--no-window`。也可以实时采集系统声音或某个软件再翻译：
 
 ```powershell
 .\.venv\Scripts\python.exe -m app.main demo --capture system --duration 6 --target-language zh
@@ -305,7 +305,7 @@ Kokoro 模型与 sherpa-onnx 运行时均为 Apache-2.0，适合后续商用；�
 
 ## Windows 便携版打包
 
-发布构建依赖只记录在 `requirements-build.txt`，安装到项目 D 盘虚拟环境后运行：
+发布构建依赖只记录在 `requirements-build.txt`，安装到项目虚拟环境后运行：
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install -r requirements-build.txt
@@ -324,7 +324,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\build_release.ps1
 .\.venv\Scripts\python.exe -m app.main release-check
 ```
 
-检查会列出 Windows 版本、Python 架构、核心依赖、D 盘可用空间、离线模型、
+检查会列出 Windows 版本、Python 架构、核心依赖、所在磁盘可用空间、离线模型、
 GPU/CUDA、音频设备、虚拟音频端点、代码签名工具和打包工具。当前本机已验证
 本机已有虚拟音频端点可识别；签名证书、微软签名账号、正式驱动和安装包仍
 待具备后完成。完整验收项见 `docs/release-readiness.md`。
