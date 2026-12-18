@@ -8,6 +8,16 @@
 
 便携版的详细步骤见[使用说明](docs/package-readme.md)，依赖和第三方组件见[第三方声明](THIRD_PARTY_NOTICES.md)。
 
+### 界面预览
+
+![主界面](docs/images/home.png)
+
+![悬浮字幕](docs/images/overlay.png)
+
+![音色库](docs/images/voices.png)
+
+截图使用示例数据。声音设置和完整项目架构分别见 `docs/images/settings.png` 与 `docs/images/architecture.png`。
+
 ## 功能与实现
 
 “聆译”（聆听 + 翻译）是 Windows 10/11 的离线/在线可选桌面语音翻译工具。当前已实现开发大纲的阶段 0、阶段 1、阶段 2 实时字幕、阶段 3 翻译语音播放、阶段 4 基于现有虚拟音频设备的反向语音翻译，并已进入阶段 5 发布与驱动评估：
