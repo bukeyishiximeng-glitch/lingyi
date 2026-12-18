@@ -1,0 +1,17 @@
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+/recordings/
+temp/
+models/*
+cache/
+build/
+dist/
+*.spec
+/config/
+/screenshots/
+/web-demo/screenshots/
+.env
+.env.*
+!.env.example

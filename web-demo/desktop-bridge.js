@@ -1,0 +1,945 @@
+(() => {
+  "use strict";
+
+  const $ = (selector, root = document) => root.querySelector(selector);
+  const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+
+  let api = null;
+  let state = null;
+  let lastMessageKey = "";
+  let lastStatusSerial = -1;
+  let lastHistoryKey = "";
+  let currentVoiceFilter = "all";
+  let selectedHistoryId = null;
+  let deviceCandidate = "";
+  let capturingKey = false;
+  let pollBusy = false;
+  let vbCableInstalling = false;
+
+  function showToast(message) {
+    if (!message) return;
+    const region = $("#toastRegion");
+    if (!region) return;
+    const toast = document.createElement("div");
+    toast.className = "toast";
+    const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    icon.setAttribute("class", "icon");
+    icon.setAttribute("aria-hidden", "true");
+    const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+    use.setAttribute("href", "#i-check");
+    icon.append(use);
+    const text = document.createElement("span");
+    text.textContent = message;
+    toast.append(icon, text);
+    region.append(toast);
+    window.setTimeout(() => toast.remove(), 2800);
+  }
+
+  async function command(action, payload = null, wait = true) {
+    try {
+      const result = await api.command(action, payload, wait);
+      if (result && result.ok === false) {
+        showToast(result.error || "操作未完成");
+      } else if (result && result.message) {
+        showToast(result.message);
+      }
+      await refresh(true);
+      return result || { ok: true };
+    } catch (error) {
+      showToast("本地服务暂时无法响应");
+      return { ok: false, error: String(error) };
+    }
+  }
+
+  function makeSwitch(id, checked, onChange) {
+    const label = document.createElement("label");
+    label.className = "switch";
+    label.setAttribute("aria-label", id);
+    const input = document.createElement("input");
+    input.type = "checkbox";
+    input.id = id;
+    input.checked = Boolean(checked);
+    input.addEventListener("change", () => onChange(input.checked));
+    const track = document.createElement("span");
+    track.className = "switch-track";
+    label.append(input, track);
+    return label;
+  }
+
+  function replaceSwitch(id, checked) {
+    const old = document.getElementById(id);
+    if (old) {
+      old.checked = Boolean(checked);
+    }
+  }
+
+  function installRuntimeControls() {
+    const opponentLines = $$(".channel-details", $("#opponentDetails")).length
+      ? $$(".detail-line", $("#opponentDetails"))
+      : $$(".detail-line", $("#opponentDetails"));
+    const subtitleLine = opponentLines.find((row) => row.textContent.includes("字幕"));
+    if (subtitleLine && !$("#runtimeOpponentSubtitles")) {
+      const value = $(".inline-value", subtitleLine);
+      if (value) value.remove();
+      subtitleLine.append(
+        makeSwitch("runtimeOpponentSubtitles", true, (value) =>
+          command("set_opponent_subtitles", { value })
+        )
+      );
+    }
+    const ttsLine = opponentLines.find((row) => row.textContent.includes("语音播报"));
+    if (ttsLine && !$("#runtimeOpponentTts")) {
+      const value = $(".inline-value", ttsLine);
+      if (value) value.remove();
+      ttsLine.append(
+        makeSwitch("runtimeOpponentTts", false, (value) =>
+          command("set_opponent_tts", { value })
+        )
+      );
+    }
+
+  }
+
+  function renderSources(data) {
+    const panel = $("#opponentDetails");
+    if (!panel) return;
+    panel.title = data.sourceSummary || "整机音频";
+    $$(".source-choice button", panel).forEach((button) => {
+      const active =
+        button.dataset.source ===
+        (data.sourceMode === "application" ? "app" : "system");
+      button.setAttribute("aria-pressed", String(active));
+    });
+  }
+
+  function renderMessages(data) {
+    const messages = Array.isArray(data.messages) ? data.messages : [];
+    const key = `${messages.length}:${messages.at(-1)?.id || 0}`;
+    if (key === lastMessageKey) return;
+    lastMessageKey = key;
+    const feed = $("#conversation");
+    if (!feed) return;
+    feed.replaceChildren();
+    if (!messages.length) {
+      const empty = document.createElement("div");
+      empty.className = "conversation-date";
+      empty.textContent = "等待对话";
+      feed.append(empty);
+      return;
+    }
+    for (const item of messages.slice(-180)) {
+      if (item.kind === "system") {
+        const system = document.createElement("div");
+        system.className = "conversation-date";
+        system.textContent = item.text;
+        feed.append(system);
+        continue;
+      }
+      const mine = item.speaker === "self";
+      const article = document.createElement("article");
+      article.className = `message${mine ? " mine" : ""}`;
+      const avatar = document.createElement("div");
+      avatar.className = "message-avatar";
+      avatar.innerHTML = `<svg class="icon" aria-hidden="true"><use href="#${mine ? "i-mic" : "i-gamepad"}"></use></svg>`;
+      const content = document.createElement("div");
+      const meta = document.createElement("div");
+      meta.className = "message-meta";
+      const speaker = document.createElement("span");
+      speaker.textContent = mine ? "我方 · 麦克风" : "对方 · 游戏声音";
+      const time = document.createElement("time");
+      time.textContent = `${Number(item.time || 0).toFixed(1)}s`;
+      meta.append(speaker, time);
+      const textBox = document.createElement("div");
+      textBox.className = "message-text";
+      const original = document.createElement("p");
+      original.className = "original-text";
+      original.textContent = item.original || "";
+      const translated = document.createElement("p");
+      translated.className = "translation-text";
+      translated.textContent = item.translated || "";
+      textBox.append(original, translated);
+      content.append(meta, textBox);
+      if (mine) {
+        const tag = document.createElement("span");
+        tag.className = "spoken-tag";
+        tag.innerHTML =
+          '<svg class="icon" style="width:13px;height:13px" aria-hidden="true"><use href="#i-volume"></use></svg>已播报给对方';
+        content.append(tag);
+      }
+      article.append(avatar, content);
+      feed.append(article);
+    }
+    feed.scrollTop = feed.scrollHeight;
+  }
+
+  function voiceLanguage(label) {
+    if (/English|英文/i.test(label)) return "en";
+    if (/中文|女声|男声/.test(label)) return "zh";
+    return "mixed";
+  }
+
+  function renderVoices(data) {
+    const voice = data.voice || {};
+    const grid = $("#voiceGrid");
+    if (!grid) return;
+    const key = `${(voice.choices || []).map((item) => item.id).join("|")}:${voice.pendingId}:${currentVoiceFilter}`;
+    if (grid.dataset.runtimeKey !== key) {
+      grid.dataset.runtimeKey = key;
+      grid.replaceChildren();
+      for (const option of voice.choices || []) {
+        const language = voiceLanguage(option.label);
+        const card = document.createElement("button");
+        card.type = "button";
+        card.className = `voice-card${option.id === voice.pendingId ? " is-selected" : ""}${currentVoiceFilter !== "all" && language !== currentVoiceFilter ? " is-hidden" : ""}`;
+        card.dataset.language = language;
+        card.dataset.voiceId = option.id;
+        card.dataset.voice = option.label;
+        card.innerHTML = `
+          <span class="voice-card-top">
+            <span class="voice-orbit" aria-hidden="true"></span>
+            <span class="check-mark"><svg class="icon" style="width:14px;height:14px" aria-hidden="true"><use href="#i-check"></use></svg></span>
+          </span>
+          <span><span class="voice-name"></span><span class="voice-desc"></span></span>
+          <span class="voice-meta"><span>Kokoro · 本地音色</span><span class="voice-play"><svg class="icon" style="width:14px;height:14px" aria-hidden="true"><use href="#i-play"></use></svg><span>试听</span></span></span>`;
+        $(".voice-name", card).textContent = option.label;
+        $(".voice-desc", card).textContent =
+          language === "en" ? "英语译文播报" : language === "zh" ? "中文译文播报" : "中英混合译文播报";
+        card.addEventListener("click", () => command("select_voice", { id: option.id }));
+        $(".voice-play", card).addEventListener("click", (event) => {
+          event.stopPropagation();
+          command("preview_voice", { id: option.id });
+        });
+        grid.append(card);
+      }
+    }
+
+    $("#currentVoiceTitle").textContent = voice.pendingLabel || voice.appliedLabel || "本地音色";
+    $("#currentVoiceDescription").textContent = "当前选定音色。试听满意后应用到下一句译文。";
+    $("#selectedVoiceSummary").textContent = `${voice.appliedLabel || "本地音色"} · Kokoro`;
+    $("#applyVoice").disabled = !voice.pendingId || voice.pendingId === voice.appliedId;
+    renderVoicePacks(voice);
+  }
+
+  function renderVoicePacks(voice) {
+    const view = $('[data-view="voices"]');
+    if (!view) return;
+    let section = $("#runtimeVoiceExtras");
+    if (!section) {
+      section = document.createElement("section");
+      section.id = "runtimeVoiceExtras";
+      section.className = "panel";
+      section.style.marginTop = "14px";
+      view.append(section);
+    }
+    const key = `${(voice.packs || []).map((pack) => `${pack.id}:${pack.installed}`).join("|")}:${Boolean(voice.importing)}`;
+    if (section.dataset.runtimeKey === key) return;
+    section.dataset.runtimeKey = key;
+    section.replaceChildren();
+    const heading = document.createElement("div");
+    heading.className = "panel-heading";
+    const title = document.createElement("h2");
+    title.textContent = "音色包与导入";
+    const note = document.createElement("span");
+    note.className = "panel-note";
+    note.textContent = "开放许可 · 保存在本机";
+    heading.append(title, note);
+    section.append(heading);
+
+    for (const pack of voice.packs || []) {
+      const row = document.createElement("div");
+      row.className = "broadcast-row";
+      const copy = document.createElement("div");
+      copy.className = "broadcast-label";
+      copy.style.alignItems = "flex-start";
+      copy.style.flexDirection = "column";
+      copy.style.gap = "2px";
+      copy.style.padding = "7px 0";
+      const name = document.createElement("span");
+      name.textContent = pack.title;
+      const detail = document.createElement("span");
+      detail.className = "panel-note";
+      detail.style.whiteSpace = "normal";
+      detail.textContent = `${pack.installed ? "已安装" : "未安装"} · ${pack.description}`;
+      copy.append(name, detail);
+      const action = document.createElement("button");
+      action.className = "button button-quiet button-small";
+      action.type = "button";
+      action.textContent = pack.installed ? "重新下载" : "下载音色包";
+      action.addEventListener("click", () => command("download_voice_pack", { id: pack.id }, false));
+      row.append(copy, action);
+      section.append(row);
+    }
+    const importRow = document.createElement("div");
+    importRow.className = "broadcast-actions";
+    const importButton = document.createElement("button");
+    importButton.className = "button button-quiet button-small";
+    importButton.type = "button";
+    importButton.textContent = voice.importing ? "正在导入…" : "选择 ZIP 导入";
+    importButton.disabled = Boolean(voice.importing);
+    importButton.addEventListener("click", () => command("import_voice_pack", null, false));
+    importRow.append(importButton);
+    section.append(importRow);
+  }
+
+  function formatHistoryTime(value) {
+    if (!value) return "";
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return String(value);
+    return new Intl.DateTimeFormat("zh-CN", {
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+    }).format(date);
+  }
+
+  function renderHistory(data) {
+    const sessions = Array.isArray(data.history) ? data.history : [];
+    const key = `${sessions.map((item) => item.id).join("|")}`;
+    if (key !== lastHistoryKey) {
+      lastHistoryKey = key;
+      const list = $(".history-list");
+      if (list) {
+        list.replaceChildren();
+        for (const session of sessions) {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "history-card";
+          button.dataset.id = session.id;
+          const first = session.entries?.[0];
+          const top = document.createElement("span");
+          top.className = "history-topline";
+          const name = document.createElement("span");
+          name.textContent = formatHistoryTime(session.started_at);
+          const end = document.createElement("time");
+          end.textContent = `${session.entries?.length || 0} 条`;
+          top.append(name, end);
+          const preview = document.createElement("span");
+          preview.className = "history-preview";
+          preview.textContent = first?.original || "这次会话没有识别到语音";
+          const meta = document.createElement("span");
+          meta.className = "history-meta";
+          const lang = document.createElement("span");
+          lang.textContent = `${session.my_language || "zh"} ⇄ ${session.other_language || "en"}`;
+          const count = document.createElement("span");
+          count.textContent = session.ended_at ? "已保存" : "会话中";
+          meta.append(lang, count);
+          button.append(top, preview, meta);
+          button.addEventListener("click", () => {
+            selectedHistoryId = session.id;
+            renderHistoryDetail(data);
+          });
+          list.append(button);
+        }
+      }
+    }
+    if (sessions.length && !sessions.some((item) => item.id === selectedHistoryId)) {
+      selectedHistoryId = sessions[0].id;
+    }
+    renderHistoryDetail(data);
+  }
+
+  function renderHistoryDetail(data) {
+    const sessions = data.history || [];
+    const session = sessions.find((item) => item.id === selectedHistoryId);
+    $$(".history-card").forEach((card) =>
+      card.classList.toggle("is-selected", card.dataset.id === selectedHistoryId)
+    );
+    const transcript = $("#historyTranscript");
+    if (!transcript) return;
+    if (!session) {
+      $("#historyEyebrow").textContent = "暂无记录";
+      $("#historyMeta").textContent = "完成一次翻译会话后，摘要会保存在这里。";
+      transcript.replaceChildren();
+      return;
+    }
+    $("#historyEyebrow").textContent = formatHistoryTime(session.started_at);
+    $("#historyMeta").textContent = `${session.entries?.length || 0} 条翻译 · ${session.my_language || "zh"} ⇄ ${session.other_language || "en"}`;
+    transcript.replaceChildren();
+    for (const entry of session.entries || []) {
+      const line = document.createElement("div");
+      line.className = `history-line${entry.speaker === "self" ? " mine" : ""}`;
+      const label = document.createElement("small");
+      label.textContent = `${entry.speaker === "self" ? "我方" : "对方"} · ${Number(entry.session_time || 0).toFixed(1)}s`;
+      const text = document.createElement("p");
+      text.textContent = `${entry.original} → ${entry.translated}`;
+      line.append(label, text);
+      transcript.append(line);
+    }
+  }
+
+  function renderDevices(data) {
+    const devices = data.devices || {};
+    const dialog = $("#deviceDialog");
+    const list = $(".device-list", dialog);
+    if (!list) return;
+    const key = `${(devices.mic || []).join("|")}:${devices.micSelected}`;
+    if (list.dataset.runtimeKey !== key) {
+      list.dataset.runtimeKey = key;
+      list.replaceChildren();
+      for (const name of devices.mic || []) {
+        const button = document.createElement("button");
+        button.className = "device-option";
+        button.type = "button";
+        button.dataset.device = name;
+        button.setAttribute("aria-pressed", String(name === devices.micSelected));
+        button.innerHTML = `<svg class="icon" aria-hidden="true"><use href="#i-mic"></use></svg><span><strong></strong><small></small></span>`;
+        $("strong", button).textContent = name;
+        $("small", button).textContent = name.includes("系统默认") ? "系统输入 · 自动选择" : "本机音频输入设备";
+        list.append(button);
+      }
+    }
+    if (!deviceCandidate) deviceCandidate = devices.micSelected || "";
+  }
+
+  function ensureRuntimeDialogs() {
+    if (!$("#runtimeAppDialog")) {
+      const dialog = document.createElement("dialog");
+      dialog.id = "runtimeAppDialog";
+      dialog.innerHTML = `
+        <div class="dialog-head">
+          <h2>选择要采集的应用</h2>
+          <button class="icon-button dialog-close" type="button" aria-label="关闭应用选择">
+            <svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg>
+          </button>
+        </div>
+        <div class="dialog-body">
+          <p class="dialog-copy">只采集所选应用的播放声音，不会影响其他软件。</p>
+          <div class="device-list" id="runtimeAppList"></div>
+          <div class="dialog-foot"><button class="button button-quiet" type="button" data-runtime-close>取消</button></div>
+        </div>`;
+      dialog.addEventListener("click", (event) => {
+        if (event.target.closest(".dialog-close,[data-runtime-close]")) dialog.close();
+      });
+      document.body.append(dialog);
+    }
+  }
+
+  function openAppPicker() {
+    ensureRuntimeDialogs();
+    const dialog = $("#runtimeAppDialog");
+    const list = $("#runtimeAppList", dialog);
+    list.replaceChildren();
+    for (const source of state?.sources || []) {
+      const button = document.createElement("button");
+      button.className = "device-option";
+      button.type = "button";
+      button.innerHTML = `<svg class="icon" aria-hidden="true"><use href="#i-gamepad"></use></svg><span><strong></strong><small></small></span>`;
+      $("strong", button).textContent = source.name;
+      $("small", button).textContent = source.label;
+      button.addEventListener("click", async () => {
+        dialog.close();
+        await command("set_source_mode", { mode: "application", label: source.label });
+      });
+      list.append(button);
+    }
+    if (!(state?.sources || []).length) {
+      const empty = document.createElement("p");
+      empty.className = "dialog-copy";
+      empty.textContent = "当前没有检测到正在播放声音的应用。请先打开游戏或语音软件再试。";
+      list.append(empty);
+    }
+    dialog.showModal();
+  }
+
+  function settingRow(title, detail, control) {
+    const row = document.createElement("label");
+    row.className = "form-row";
+    const copy = document.createElement("span");
+    const strong = document.createElement("strong");
+    strong.textContent = title;
+    const small = document.createElement("small");
+    small.textContent = detail;
+    copy.append(strong, small);
+    row.append(copy, control);
+    return row;
+  }
+
+  function fillSelect(select, options, selected) {
+    const key = JSON.stringify([options || [], selected || ""]);
+    if (select.dataset.runtimeKey === key) return;
+    select.dataset.runtimeKey = key;
+    select.replaceChildren();
+    for (const value of options || []) {
+      const option = document.createElement("option");
+      option.value = value;
+      option.textContent = value;
+      option.selected = value === selected;
+      select.append(option);
+    }
+  }
+
+  function buildSettings(data) {
+    const dialog = $("#settingsDialog");
+    const body = $(".dialog-body", dialog);
+    if (!body || body.dataset.runtimeBuilt === "true") return;
+    body.dataset.runtimeBuilt = "true";
+    body.innerHTML = `
+      <div class="segmented dialog-tabs" role="group" aria-label="设置分类">
+        <button type="button" data-runtime-tab="audio" aria-pressed="true">声音</button>
+        <button type="button" data-runtime-tab="captions" aria-pressed="false">字幕</button>
+        <button type="button" data-runtime-tab="translation" aria-pressed="false">翻译</button>
+        <button type="button" data-runtime-tab="privacy" aria-pressed="false">隐私</button>
+      </div>
+      <section class="settings-section" data-runtime-panel="audio">
+        <p class="dialog-copy">选择每路声音使用的设备。把我方译文播报给队友时需要虚拟麦克风。</p>
+        <div class="form-group">
+          <div class="form-row"><div><strong>输入麦克风</strong><small>用来采集我方说话</small></div><select class="select-field" id="runtimeMicSelect" style="width:190px"></select></div>
+          <div class="form-row"><div><strong>本机播报输出</strong><small>对方译文在本机朗读时使用</small></div><select class="select-field" id="runtimeOutputSelect" style="width:190px"></select></div>
+          <div class="form-row"><div><strong>我方播报输出</strong><small>应选择 CABLE Input 或同类虚拟音频输出</small></div><select class="select-field" id="runtimeVirtualSelect" style="width:190px"></select></div>
+        </div>
+        <p class="dialog-copy" id="runtimeMatchedInput" style="margin-top:12px"></p>
+        <div class="form-group">
+          <div class="form-row">
+            <div><strong>VB-CABLE 虚拟麦克风</strong><small id="runtimeCableStatus" aria-live="polite"></small></div>
+            <button class="button button-quiet button-small" type="button" id="runtimeInstallCable" hidden>安装 VB-CABLE</button>
+          </div>
+          <div class="form-row">
+            <div><small>由 VB-Audio 提供 · Donationware，欢迎自愿支持</small></div>
+            <a class="text-button" href="https://vb-audio.com/Cable/" target="_blank" rel="noopener noreferrer">官方网站</a>
+          </div>
+        </div>
+        <div class="dialog-foot">
+          <button class="button button-quiet" type="button" id="runtimeRefreshDevices">重新检测</button>
+          <button class="button button-quiet" type="button" id="runtimeTestVirtual">测试我方播报</button>
+          <button class="button button-primary" type="button" data-runtime-close>完成</button>
+        </div>
+      </section>
+      <section class="settings-section" data-runtime-panel="captions" hidden>
+        <p class="dialog-copy">首页可以开关桌面悬浮字幕并预览；字幕条自身的颜色、透明度和位置由悬浮条右上角齿轮控制。</p>
+        <div class="form-group">
+          <div class="form-row"><div><strong>当前字幕状态</strong><small id="runtimeCaptionState"></small></div><span class="quiet-chip">首页同步</span></div>
+          <div class="form-row"><div><strong>对方字幕</strong><small>把游戏语音原文与中文译文写入悬浮条</small></div><label class="switch"><input id="runtimeCaptionOpponent" type="checkbox"><span class="switch-track"></span></label></div>
+          <div class="form-row"><div><strong>我方字幕</strong><small>显示我方原文与回传游戏的译文</small></div><label class="switch"><input id="runtimeCaptionMine" type="checkbox"><span class="switch-track"></span></label></div>
+          <div class="form-row"><div><strong>对方译文在本机朗读</strong><small>声音只从本机播报输出设备播放</small></div><label class="switch"><input id="runtimeCaptionOpponentTts" type="checkbox"><span class="switch-track"></span></label></div>
+        </div>
+        <div class="dialog-foot"><button class="button button-primary" type="button" data-runtime-close>完成</button></div>
+      </section>
+      <section class="settings-section" data-runtime-panel="translation" hidden>
+        <p class="dialog-copy">默认使用本机 Argos。在线服务只会发送识别后的文字，不上传音频。</p>
+        <div class="form-group">
+          <div class="form-row"><div><strong>翻译服务</strong><small>下一次开始翻译时生效</small></div><select class="select-field" id="runtimeTranslatorSelect" style="width:190px"></select></div>
+          <div class="form-row"><div><strong>在线失败时回退本地</strong><small>网络不可用时继续使用 Argos</small></div><label class="switch"><input id="runtimeFallback" type="checkbox"><span class="switch-track"></span></label></div>
+        </div>
+        <div class="form-group" id="runtimeApiFields" style="margin-top:12px"></div>
+        <p class="panel-note" id="runtimeApiStatus" style="display:block;margin:9px 2px 0"></p>
+        <div class="dialog-foot">
+          <button class="button button-primary" type="button" id="runtimeSaveTranslation">保存翻译设置</button>
+        </div>
+      </section>
+      <section class="settings-section" data-runtime-panel="privacy" hidden>
+        <p class="dialog-copy">界面会说明每种输入去了哪里，不在后台启用额外采集。</p>
+        <div class="form-group">
+          <div class="form-row"><div><strong>默认处理方式</strong><small>本地语音识别与 Argos 翻译，游戏音频不离开电脑</small></div><span class="quiet-chip">本地优先</span></div>
+          <div class="form-row"><div><strong>历史记录</strong><small>只保存原文和译文，不保存录音</small></div><span class="quiet-chip">仅本机</span></div>
+          <div class="form-row"><div><strong>在线翻译密钥</strong><small>只保存在本机 config/app_settings.json</small></div><span class="quiet-chip">不联网同步</span></div>
+        </div>
+        <div class="dialog-foot"><button class="button button-primary" type="button" data-runtime-close>完成</button></div>
+      </section>`;
+
+    $$("[data-runtime-tab]", body).forEach((button) => {
+      button.addEventListener("click", () => switchRuntimeTab(button.dataset.runtimeTab));
+    });
+    $$("[data-runtime-close]", body).forEach((button) =>
+      button.addEventListener("click", () => dialog.close())
+    );
+    $("#runtimeMicSelect").addEventListener("change", (event) =>
+      command("set_mic_device", { value: event.target.value })
+    );
+    $("#runtimeOutputSelect").addEventListener("change", (event) =>
+      command("set_output_device", { value: event.target.value })
+    );
+    $("#runtimeVirtualSelect").addEventListener("change", (event) =>
+      command("set_virtual_device", { value: event.target.value })
+    );
+    $("#runtimeRefreshDevices").addEventListener("click", () =>
+      command("refresh_devices")
+    );
+    $("#runtimeTestVirtual").addEventListener("click", () =>
+      command("test_virtual_output")
+    );
+    window.addEventListener("pywebviewready", () => syncCableControls(state?.devices));
+    $("#runtimeInstallCable").addEventListener("click", installVbCable);
+    $("#runtimeCaptionOpponent").addEventListener("change", (event) =>
+      command("set_opponent_subtitles", { value: event.target.checked })
+    );
+    $("#runtimeCaptionMine").addEventListener("change", (event) =>
+      command("set_self_subtitles", { value: event.target.checked })
+    );
+    $("#runtimeCaptionOpponentTts").addEventListener("change", (event) =>
+      command("set_opponent_tts", { value: event.target.checked })
+    );
+    $("#runtimeTranslatorSelect").addEventListener("change", (event) =>
+      updateApiFields(event.target.value, data)
+    );
+    $("#runtimeFallback").addEventListener("change", (event) =>
+      command("set_fallback", { value: event.target.checked })
+    );
+    $("#runtimeSaveTranslation").addEventListener("click", saveTranslationSettings);
+    syncSettings(data);
+  }
+
+  function switchRuntimeTab(tab) {
+    const dialog = $("#settingsDialog");
+    $$("[data-runtime-tab]", dialog).forEach((button) =>
+      button.setAttribute("aria-pressed", String(button.dataset.runtimeTab === tab))
+    );
+    $$("[data-runtime-panel]", dialog).forEach((panel) => {
+      panel.hidden = panel.dataset.runtimePanel !== tab;
+    });
+  }
+
+  function syncCableControls(devices = {}) {
+    const install = $("#runtimeInstallCable");
+    const status = $("#runtimeCableStatus");
+    if (!install || !status) return;
+    const installed = devices.virtualRouteReady || devices.vbCableDetected;
+    if (vbCableInstalling) {
+      status.textContent = "请在 Windows 提示中确认管理员权限，再按官方安装程序操作。";
+    } else if (devices.virtualRouteReady) {
+      status.textContent = "已检测到可用虚拟麦克风，可直接在上方选择。";
+    } else if (devices.vbCableDetected) {
+      status.textContent = "已检测到 VB-CABLE。若端点不齐，请检查 Windows 声音设置，或重启后重新检测。";
+    } else {
+      status.textContent = "未检测到虚拟麦克风。安装 VB-CABLE 后请重启 Windows，再重新检测。";
+    }
+    install.hidden = Boolean(installed || !window.pywebview?.api?.install_vb_cable);
+    install.disabled = vbCableInstalling;
+    install.textContent = vbCableInstalling ? "安装程序运行中…" : "安装 VB-CABLE";
+  }
+
+  async function installVbCable() {
+    const install = window.pywebview?.api?.install_vb_cable;
+    if (!install || vbCableInstalling) return;
+    vbCableInstalling = true;
+    syncCableControls(state?.devices);
+    try {
+      const result = await install();
+      showToast(result.ok ? result.message : result.error);
+      await refresh(true);
+    } catch {
+      showToast("无法打开 VB-CABLE 安装程序，请使用官方网站下载安装。");
+    } finally {
+      vbCableInstalling = false;
+      syncCableControls(state?.devices);
+    }
+  }
+
+  function syncSettings(data) {
+    const dialog = $("#settingsDialog");
+    if (!dialog || $(".dialog-body", dialog)?.dataset.runtimeBuilt !== "true") return;
+    const devices = data.devices || {};
+    fillSelect($("#runtimeMicSelect"), devices.mic, devices.micSelected);
+    fillSelect($("#runtimeOutputSelect"), devices.output, devices.outputSelected);
+    fillSelect($("#runtimeVirtualSelect"), devices.virtual, devices.virtualSelected);
+    $("#runtimeMatchedInput").textContent = devices.matchedInput
+      ? `游戏或语音软件内应选择：${devices.matchedInput}`
+      : "尚未匹配到对应的虚拟麦克风输入。";
+    syncCableControls(devices);
+    $("#runtimeCaptionState").textContent = data.overlay ? "桌面悬浮字幕已开启" : "桌面悬浮字幕已关闭";
+    $("#runtimeCaptionOpponent").checked = Boolean(data.opponentSubtitles);
+    $("#runtimeCaptionMine").checked = Boolean(data.selfSubtitles);
+    $("#runtimeCaptionOpponentTts").checked = Boolean(data.opponentTts);
+    fillSelect(
+      $("#runtimeTranslatorSelect"),
+      data.settings?.translatorOptions,
+      data.settings?.translator
+    );
+    $("#runtimeFallback").checked = Boolean(data.settings?.fallback);
+    $("#runtimeApiStatus").textContent = data.settings?.apiStatus || "";
+    updateApiFields(data.settings?.translator || "本地 Argos（离线）", data);
+  }
+
+  function updateApiFields(provider, data) {
+    const fields = $("#runtimeApiFields");
+    if (!fields) return;
+    if (fields.dataset.provider === provider) return;
+    fields.dataset.provider = provider;
+    fields.replaceChildren();
+    const add = (id, name, saved) => {
+      const input = document.createElement("input");
+      input.type = "password";
+      input.id = id;
+      input.autocomplete = "off";
+      input.placeholder = saved ? "已保存，输入新值可替换" : "请填写";
+      input.style.minHeight = "42px";
+      input.style.width = "190px";
+      input.style.padding = "0 10px";
+      input.style.border = "1px solid var(--separator-strong)";
+      input.style.borderRadius = "10px";
+      input.style.background = "var(--surface)";
+      input.style.color = "var(--label)";
+      fields.append(settingRow(name, "只保存在本机", input));
+    };
+    if (provider.includes("百度")) {
+      add("runtimeBaiduKey", "百度 API Key", data.settings?.hasBaiduKey);
+      add("runtimeBaiduSecret", "百度 Secret Key", data.settings?.hasBaiduSecret);
+    } else if (provider.includes("火山")) {
+      add("runtimeVolcKey", "火山引擎 API Key", data.settings?.hasVolcKey);
+    } else {
+      fields.hidden = true;
+      return;
+    }
+    fields.hidden = false;
+  }
+
+  async function saveTranslationSettings() {
+    const provider = $("#runtimeTranslatorSelect").value;
+    const payload = {
+      baidu_api_key: $("#runtimeBaiduKey")?.value || "",
+      baidu_secret_key: $("#runtimeBaiduSecret")?.value || "",
+      volc_api_key: $("#runtimeVolcKey")?.value || "",
+    };
+    await command("set_translator", { value: provider });
+    const result = await command("save_api_settings", payload);
+    if (result.ok) {
+      if ($("#runtimeBaiduKey")) $("#runtimeBaiduKey").value = "";
+      if ($("#runtimeBaiduSecret")) $("#runtimeBaiduSecret").value = "";
+      if ($("#runtimeVolcKey")) $("#runtimeVolcKey").value = "";
+      showToast("翻译设置已保存到本机");
+    }
+  }
+
+  function applyState(data) {
+    state = data;
+    document.body.dataset.runtimeReady = "true";
+    const running = Boolean(data.running);
+    const paused = running && Boolean(data.paused);
+    document.body.dataset.session = paused ? "paused" : running ? "active" : "idle";
+    $("#sessionStatus").textContent = data.status || (running ? "正在翻译" : "准备开始");
+    $("#startLabel").textContent = paused ? "继续收音" : running ? "暂停收音" : "开始翻译";
+    $("#stopSession").hidden = !running;
+    $("#myLanguage").value = data.mineLanguage;
+    $("#otherLanguage").value = data.otherLanguage;
+    $("#opponentSwitch").checked = Boolean(data.opponentEnabled);
+    $("#mineSwitch").checked = Boolean(data.selfTts);
+    $("#subtitleSwitch").checked = Boolean(data.overlay);
+    $("#subtitlePreview")?.classList.remove("is-visible");
+    $("#pttKey").textContent = data.pttKey || "未设置";
+    window.dispatchEvent(new Event("lingyi:voice-direction"));
+    $("#micMeter").classList.toggle("is-testing", Boolean(data.micTesting));
+    $("#micTest").textContent = data.micTesting ? "停止" : "测试";
+    const subtitle = { "英语": "English", "中文": "中文" }[data.otherLanguage] || data.otherLanguage;
+    $("#sessionLanguagePair").textContent = `${data.mineLanguage} ⇄ ${subtitle} · 本地翻译`;
+    $("#selectedVoiceSummary").textContent = `${data.voice?.appliedLabel || "本地音色"} · Kokoro`;
+    const localModel = $(".local-status p");
+    if (localModel && data.modelDevice) localModel.textContent = data.modelDevice;
+
+    replaceSwitch("runtimeOpponentSubtitles", data.opponentSubtitles, (value) =>
+      command("set_opponent_subtitles", { value })
+    );
+    replaceSwitch("runtimeOpponentTts", data.opponentTts, (value) =>
+      command("set_opponent_tts", { value })
+    );
+    renderSources(data);
+    renderMessages(data);
+    renderVoices(data);
+    renderHistory(data);
+    renderDevices(data);
+    syncSettings(data);
+
+    if (lastStatusSerial !== data.statusSerial) {
+      if (
+        lastStatusSerial >= 0 &&
+        data.status &&
+        !/监听中|准备|启动中|已暂停|正在停止|已停止/.test(data.status)
+      ) {
+        showToast(data.status);
+      }
+      lastStatusSerial = data.statusSerial;
+    }
+  }
+
+  async function refresh(force = false) {
+    if (pollBusy && !force) return;
+    pollBusy = true;
+    try {
+      const data = await api.get_state();
+      if (data && data.ready === false && data.error) {
+        $("#sessionStatus").textContent = data.error;
+      } else if (data) {
+        applyState(data);
+      }
+    } catch (error) {
+      if (force) {
+        const message = String(error?.message || error).slice(0, 120);
+        $("#sessionStatus").textContent = `同步失败：${message}`;
+        showToast(`界面同步失败：${message.slice(0, 90)}`);
+      }
+    } finally {
+      pollBusy = false;
+    }
+  }
+
+  function bindControls() {
+    $("#startSession").addEventListener("click", (event) => {
+      event.stopImmediatePropagation();
+      if (!state?.running) command("start");
+      else command("set_paused", { paused: !state.paused });
+    }, true);
+    $("#stopSession").addEventListener("click", (event) => {
+      event.stopImmediatePropagation();
+      command("stop");
+    }, true);
+    $("#myLanguage").addEventListener("change", (event) =>
+      command("set_language", { target: "mine", value: event.target.value })
+    );
+    $("#otherLanguage").addEventListener("change", (event) =>
+      command("set_language", { target: "other", value: event.target.value })
+    );
+    $("#swapLanguages").addEventListener("click", async (event) => {
+      event.stopImmediatePropagation();
+      if (!state) return;
+      await command("set_language", { target: "mine", value: state.otherLanguage });
+      await command("set_language", { target: "other", value: state.mineLanguage });
+    }, true);
+    $$("[data-direction]").forEach((button) => {
+      button.addEventListener("click", (event) => {
+        event.stopImmediatePropagation();
+        command("set_direction", { mode: button.dataset.direction });
+      }, true);
+    });
+    $("#opponentSwitch").addEventListener("change", (event) => {
+      event.stopImmediatePropagation();
+      command("set_opponent_enabled", { value: event.target.checked });
+    }, true);
+    $("#mineSwitch").addEventListener("change", (event) => {
+      event.stopImmediatePropagation();
+      command("set_self_tts", { value: event.target.checked });
+    }, true);
+    $("#subtitleSwitch").addEventListener("change", (event) => {
+      event.stopImmediatePropagation();
+      command("set_overlay", { value: event.target.checked });
+    }, true);
+    $$(".source-choice button").forEach((button) => {
+      button.addEventListener("click", (event) => {
+        event.stopImmediatePropagation();
+        if (button.dataset.source === "system") {
+          command("set_source_mode", { mode: "system" });
+        } else {
+          openAppPicker();
+        }
+      }, true);
+    });
+
+    $("#captureKey").addEventListener("click", (event) => {
+      event.stopImmediatePropagation();
+      capturingKey = true;
+      $("#pttKey").textContent = "请按键";
+      showToast("请按下一个说话键，按 Esc 取消");
+    }, true);
+    window.addEventListener("keydown", (event) => {
+      if (!capturingKey) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      capturingKey = false;
+      if (event.code === "Escape") {
+        $("#pttKey").textContent = state?.pttKey || "未设置";
+        showToast("已保留原说话按键");
+        return;
+      }
+      command("set_ptt_key", { code: event.code, key: event.key });
+    }, true);
+    $("#micTest").addEventListener("click", (event) => {
+      event.stopImmediatePropagation();
+      command("toggle_mic_test");
+    }, true);
+    $("#testVoice").addEventListener("click", (event) => {
+      event.stopImmediatePropagation();
+      command("test_virtual_output");
+    }, true);
+    $("#previewSubtitles").addEventListener("click", (event) => {
+      event.stopImmediatePropagation();
+      command("preview_overlay");
+    }, true);
+    $$("[data-preview]").forEach((button) =>
+      button.addEventListener("click", (event) => {
+        event.stopImmediatePropagation();
+        command("preview_overlay");
+      }, true)
+    );
+
+    $("#applyVoice").addEventListener("click", (event) => {
+      event.stopImmediatePropagation();
+      command("apply_voice");
+    }, true);
+    $("#previewCurrentVoice").addEventListener("click", (event) => {
+      event.stopImmediatePropagation();
+      command("preview_voice", { id: state?.voice?.pendingId || "" });
+    }, true);
+    $$("[data-filter]").forEach((button) => {
+      button.addEventListener("click", (event) => {
+        event.stopImmediatePropagation();
+        currentVoiceFilter = button.dataset.filter;
+        $$("[data-filter]").forEach((item) =>
+          item.setAttribute("aria-pressed", String(item === button))
+        );
+        renderVoices(state || { voice: {} });
+      }, true);
+    });
+
+    $("#deviceDialog").addEventListener("click", (event) => {
+      const option = event.target.closest(".device-option");
+      if (!option) return;
+      deviceCandidate = option.dataset.device || "";
+      $$(".device-option", $("#deviceDialog")).forEach((item) =>
+        item.setAttribute("aria-pressed", String(item === option))
+      );
+    });
+    $("#useDevice").addEventListener("click", (event) => {
+      event.stopImmediatePropagation();
+      if (deviceCandidate) command("set_mic_device", { value: deviceCandidate });
+      $("#deviceDialog").close();
+    }, true);
+
+    $("#openSettings").addEventListener("click", () => {
+      if (state) buildSettings(state);
+    }, true);
+    $("#openAudioSettings").addEventListener("click", () => {
+      if (!state) return;
+      buildSettings(state);
+      switchRuntimeTab("audio");
+      $("#settingsDialog").showModal();
+    }, true);
+  }
+
+  function resolveApi() {
+    const parameters = new URLSearchParams(location.hash.replace(/^#/, ""));
+    const base = parameters.get("api")?.replace(/\/$/, "");
+    if (base) {
+      return {
+        get_state: () => fetch(`${base}/app/state`).then((response) => response.json()),
+        command: (action, payload, wait) =>
+          fetch(`${base}/app/command`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action, payload, wait }),
+          }).then((response) => response.json()),
+      };
+    }
+    return window.pywebview?.api || null;
+  }
+
+  async function start() {
+    api = resolveApi();
+    if (!api) return false;
+    ensureRuntimeDialogs();
+    installRuntimeControls();
+    bindControls();
+    await refresh(true);
+    window.setInterval(() => refresh(false), 180);
+    return true;
+  }
+
+  let bootStarted = false;
+  async function boot() {
+    if (bootStarted || !resolveApi()) return;
+    bootStarted = true;
+    await start();
+  }
+
+  window.addEventListener("pywebviewready", boot);
+  document.body.dataset.bridgeScript = "loaded";
+  window.setInterval(boot, 100);
+  boot();
+})();

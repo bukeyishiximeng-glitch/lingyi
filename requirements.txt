@@ -1,0 +1,8 @@
+PyAudioWPatch==0.2.12.9
+faster-whisper==1.2.1
+av==18.1.1
+argostranslate==1.11.0
+requests==2.34.2
+capture-system-or-process-audio==1.4.2
+sherpa-onnx==2.0.4
+pywebview==6.2.1

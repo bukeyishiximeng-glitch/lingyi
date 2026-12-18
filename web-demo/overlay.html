@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>聆译悬浮字幕</title>
+  <style>
+    :root {
+      --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI",
+        "Microsoft YaHei UI", "PingFang SC", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      background: transparent;
+      font-family: var(--font);
+      user-select: none;
+    }
+
+    button,
+    input,
+    select { font: inherit; }
+
+    button:focus-visible,
+    input:focus-visible,
+    select:focus-visible {
+      outline: 3px solid rgba(105, 178, 255, 0.78);
+      outline-offset: 2px;
+    }
+
+    .overlay-surface {
+      position: relative;
+      display: flex;
+      width: 100%;
+      height: 100%;
+      min-height: 82px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.13);
+      border-radius: 18px;
+      background: rgba(20, 21, 24, var(--bg-opacity, 0.92));
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.24);
+      color: rgba(var(--font-rgb, 255, 255, 255), var(--font-opacity, 1));
+    }
+
+    .drag-handle {
+      position: absolute;
+      top: 5px;
+      right: 0;
+      left: 0;
+      z-index: 4;
+      display: grid;
+      width: 54px;
+      height: 24px;
+      margin: 0 auto;
+      padding: 0;
+      place-items: center;
+      border: 0;
+      border-radius: 99px;
+      background: transparent;
+      cursor: grab;
+    }
+
+    .drag-handle:active { cursor: grabbing; }
+
+    .grip {
+      display: grid;
+      grid-template-columns: repeat(3, 4px);
+      gap: 3px;
+    }
+
+    .grip i {
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.42);
+    }
+
+    .gear-button {
+      position: absolute;
+      top: 7px;
+      right: 7px;
+      z-index: 5;
+      display: grid;
+      width: 36px;
+      height: 36px;
+      padding: 0;
+      place-items: center;
+      border: 0;
+      border-radius: 11px;
+      background: rgba(255, 255, 255, 0.06);
+      color: rgba(255, 255, 255, 0.78);
+      cursor: pointer;
+    }
+
+    .gear-button:hover {
+      background: rgba(255, 255, 255, 0.14);
+      color: #ffffff;
+    }
+
+    .gear-button svg {
+      width: 19px;
+      height: 19px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .columns {
+      display: grid;
+      width: 100%;
+      height: 100%;
+      grid-template-columns: 1fr 1fr;
+      padding: 18px 18px 11px;
+    }
+
+    body[data-mode="opponent"] .columns { grid-template-columns: 1fr; }
+    body[data-mode="self"] .columns { grid-template-columns: 1fr; }
+
+    .caption {
+      min-width: 0;
+      padding: 2px 15px 3px 4px;
+      overflow: hidden;
+    }
+
+    .caption.mine { padding-right: 46px; }
+
+    .caption + .caption {
+      padding-left: 15px;
+      border-left: 1px solid rgba(255, 255, 255, 0.18);
+    }
+
+    body[data-mode="opponent"] .caption.opponent,
+    body[data-mode="self"] .caption.mine { padding-right: 46px; }
+
+    .caption.will-hide { display: none; }
+
+    .caption-head {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      margin-bottom: 5px;
+      color: rgba(255, 255, 255, 0.62);
+      font-size: 11px;
+      font-weight: 650;
+      letter-spacing: 0.02em;
+    }
+
+    .caption-head::before {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #64d38f;
+      content: "";
+    }
+
+    .caption.mine .caption-head::before { background: #69b7ff; }
+
+    .caption-body {
+      display: -webkit-box;
+      overflow: hidden;
+      color: rgba(var(--font-rgb, 255, 255, 255), var(--font-opacity, 1));
+      font-family: var(--caption-font, "Microsoft YaHei UI");
+      font-size: var(--caption-size, 15px);
+      font-weight: var(--caption-weight, 400);
+      line-height: 1.38;
+      overflow-wrap: anywhere;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: var(--line-clamp, 3);
+    }
+
+    .caption-body .translation {
+      display: block;
+      color: rgba(var(--font-rgb, 255, 255, 255), var(--font-opacity, 1));
+    }
+
+    .caption-body .original {
+      display: block;
+      margin-bottom: 3px;
+      color: rgba(var(--font-rgb, 255, 255, 255), calc(var(--font-opacity, 1) * 0.72));
+      font-size: 0.86em;
+      font-weight: 400;
+    }
+
+    body.translation-only .original { display: none; }
+
+    .resize-handle {
+      position: absolute;
+      z-index: 6;
+      width: 18px;
+      height: 18px;
+      padding: 0;
+      border: 0;
+      background: transparent;
+    }
+
+    .resize-handle::after {
+      position: absolute;
+      width: 7px;
+      height: 7px;
+      border-color: rgba(255, 255, 255, 0.58);
+      border-style: solid;
+      content: "";
+    }
+
+    .resize-handle[data-corner="nw"] { top: 0; left: 0; cursor: nwse-resize; }
+    .resize-handle[data-corner="ne"] { top: 0; right: 0; cursor: nesw-resize; }
+    .resize-handle[data-corner="sw"] { bottom: 0; left: 0; cursor: nesw-resize; }
+    .resize-handle[data-corner="se"] { right: 0; bottom: 0; cursor: nwse-resize; }
+    .resize-handle[data-corner="nw"]::after { top: 3px; left: 3px; border-width: 1.5px 0 0 1.5px; }
+    .resize-handle[data-corner="ne"]::after { top: 3px; right: 3px; border-width: 1.5px 1.5px 0 0; }
+    .resize-handle[data-corner="sw"]::after { bottom: 3px; left: 3px; border-width: 0 0 1.5px 1.5px; }
+    .resize-handle[data-corner="se"]::after { right: 3px; bottom: 3px; border-width: 0 1.5px 1.5px 0; }
+  </style>
+</head>
+<body>
+  <main class="overlay-surface" id="overlaySurface" aria-label="实时字幕">
+    <button class="drag-handle" id="dragHandle" type="button" aria-label="拖动悬浮字幕" title="按住拖动">
+      <span class="grip" aria-hidden="true">
+        <i></i><i></i><i></i><i></i><i></i><i></i>
+      </span>
+    </button>
+    <button class="gear-button" id="overlaySettingsButton" type="button" aria-label="打开悬浮字幕设置" title="悬浮字幕设置">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z"></path>
+        <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-2.83 2.83-.06-.06a1.7 1.7 0 0 0-1.88-.34 1.7 1.7 0 0 0-1.03 1.56V21h-4v-.09A1.7 1.7 0 0 0 9 19.35a1.7 1.7 0 0 0-1.88.34l-.06.06-2.83-2.83.06-.06A1.7 1.7 0 0 0 4.63 15 1.7 1.7 0 0 0 3.07 14H3v-4h.09A1.7 1.7 0 0 0 4.65 9a1.7 1.7 0 0 0-.34-1.88l-.06-.06 2.83-2.83.06.06A1.7 1.7 0 0 0 9 4.63h.02A1.7 1.7 0 0 0 10 3.07V3h4v.09A1.7 1.7 0 0 0 15 4.65a1.7 1.7 0 0 0 1.88-.34l.06-.06 2.83 2.83-.06.06A1.7 1.7 0 0 0 19.37 9v.02A1.7 1.7 0 0 0 20.93 10H21v4h-.09a1.7 1.7 0 0 0-1.51 1Z"></path>
+      </svg>
+    </button>
+
+    <div class="columns">
+      <section class="caption opponent" id="opponentCaption">
+        <div class="caption-head"><span>对方</span></div>
+        <div class="caption-body" id="opponentBody"></div>
+      </section>
+      <section class="caption mine" id="selfCaption">
+        <div class="caption-head"><span>我方</span></div>
+        <div class="caption-body" id="selfBody"></div>
+      </section>
+    </div>
+
+    <button class="resize-handle" type="button" data-corner="nw" aria-label="从左上角缩放"></button>
+    <button class="resize-handle" type="button" data-corner="ne" aria-label="从右上角缩放"></button>
+    <button class="resize-handle" type="button" data-corner="sw" aria-label="从左下角缩放"></button>
+    <button class="resize-handle" type="button" data-corner="se" aria-label="从右下角缩放"></button>
+  </main>
+  <script src="overlay.js"></script>
+</body>
+</html>

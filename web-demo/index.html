@@ -1,0 +1,2861 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>聆译 · 网页界面演示</title>
+  <link rel="icon" type="image/svg+xml" href="lingyi.svg">
+  <style>
+    /* Icons are adapted from Lucide (ISC), https://github.com/lucide-icons/lucide. */
+    :root {
+      color-scheme: light dark;
+      --bg: #f3f3f6;
+      --surface: #ffffff;
+      --surface-soft: #f7f7f9;
+      --surface-strong: #eeeeF2;
+      --label: #1d1d1f;
+      --secondary: #5f6068;
+      --tertiary: #6f7077;
+      --separator: rgba(60, 60, 67, 0.13);
+      --separator-strong: rgba(60, 60, 67, 0.22);
+      --accent: #0071ec;
+      --accent-hover: #0066d6;
+      --accent-text: #0062ce;
+      --accent-wash: #e8f2ff;
+      --green: #177a43;
+      --green-wash: #e7f6ed;
+      --orange: #9b4e00;
+      --orange-wash: #fff1da;
+      --red: #c93642;
+      --red-wash: #ffedf0;
+      --shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 8px 26px rgba(0, 0, 0, 0.045);
+      --shadow-float: 0 18px 55px rgba(0, 0, 0, 0.18);
+      --radius-sm: 10px;
+      --radius-md: 14px;
+      --radius-lg: 19px;
+      --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI",
+        "Microsoft YaHei UI", "PingFang SC", sans-serif;
+      --mono: "SFMono-Regular", "Cascadia Code", Consolas, monospace;
+      --ease: cubic-bezier(0.32, 0.72, 0, 1);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #111113;
+        --surface: #1c1c1e;
+        --surface-soft: #242426;
+        --surface-strong: #2c2c2f;
+        --label: #f5f5f7;
+        --secondary: #b8b8c0;
+        --tertiary: #999aa2;
+        --separator: rgba(235, 235, 245, 0.12);
+        --separator-strong: rgba(235, 235, 245, 0.2);
+        --accent: #0974df;
+        --accent-hover: #086bd0;
+        --accent-text: #69b2ff;
+        --accent-wash: rgba(10, 132, 255, 0.16);
+        --green: #61d792;
+        --green-wash: rgba(48, 209, 88, 0.14);
+        --orange: #ffb44a;
+        --orange-wash: rgba(255, 159, 10, 0.14);
+        --red: #ff747e;
+        --red-wash: rgba(255, 69, 58, 0.15);
+        --shadow: none;
+        --shadow-float: 0 18px 55px rgba(0, 0, 0, 0.45);
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      min-width: 320px;
+      min-height: 100%;
+      font-size: 100%;
+      -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+      min-height: 100vh;
+      margin: 0;
+      background: var(--bg);
+      color: var(--label);
+      font-family: var(--font);
+      font-size: 0.9375rem;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button,
+    select,
+    input {
+      font: inherit;
+    }
+
+    button,
+    select {
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+    }
+
+    button:disabled {
+      cursor: not-allowed;
+      opacity: 0.48;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    :focus-visible {
+      outline: 3px solid color-mix(in srgb, var(--accent) 42%, transparent);
+      outline-offset: 2px;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    .icon {
+      width: 19px;
+      height: 19px;
+      flex: 0 0 auto;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .skip-link {
+      position: fixed;
+      top: 8px;
+      left: 8px;
+      z-index: 100;
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: var(--label);
+      color: var(--surface);
+      transform: translateY(-160%);
+    }
+
+    .skip-link:focus {
+      transform: translateY(0);
+    }
+
+    .app-shell {
+      display: grid;
+      grid-template-columns: 224px minmax(0, 1fr);
+      min-height: 100vh;
+    }
+
+    .sidebar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      display: flex;
+      height: 100vh;
+      flex-direction: column;
+      padding: 18px 12px 14px;
+      background: var(--surface);
+      border-right: 1px solid var(--separator);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding: 4px 9px 22px;
+    }
+
+    .brand-mark {
+      width: 38px;
+      height: 38px;
+      flex: none;
+    }
+
+    .brand-name {
+      margin: 0;
+      font-size: 1.125rem;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      line-height: 1.2;
+    }
+
+    .brand-subtitle {
+      margin: 2px 0 0;
+      color: var(--secondary);
+      font-size: 0.72rem;
+      line-height: 1.2;
+    }
+
+    .nav-list {
+      display: grid;
+      gap: 4px;
+    }
+
+    .nav-item {
+      display: flex;
+      min-height: 44px;
+      align-items: center;
+      gap: 11px;
+      width: 100%;
+      padding: 0 12px;
+      border: 0;
+      border-radius: 11px;
+      background: transparent;
+      color: var(--secondary);
+      font-weight: 500;
+      text-align: left;
+    }
+
+    .nav-item:hover {
+      background: var(--surface-soft);
+      color: var(--label);
+    }
+
+    .nav-item[aria-current="page"] {
+      background: var(--accent-wash);
+      color: var(--accent-text);
+      font-weight: 650;
+    }
+
+    .sidebar-spacer {
+      flex: 1;
+    }
+
+    .local-status {
+      margin: 0 4px 10px;
+      padding: 12px;
+      border: 1px solid var(--separator);
+      border-radius: var(--radius-md);
+      background: var(--surface-soft);
+    }
+
+    .status-line {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 0.78rem;
+      font-weight: 650;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 99px;
+      background: var(--green);
+      box-shadow: 0 0 0 3px var(--green-wash);
+    }
+
+    .local-status p {
+      margin: 5px 0 0;
+      color: var(--secondary);
+      font-size: 0.72rem;
+      line-height: 1.45;
+    }
+
+    .sidebar-tools {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .tool-button {
+      display: flex;
+      min-height: 48px;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      border: 0;
+      border-radius: 11px;
+      background: transparent;
+      color: var(--secondary);
+      font-size: 0.69rem;
+    }
+
+    .tool-button:hover {
+      background: var(--surface-soft);
+      color: var(--label);
+    }
+
+    .main-shell {
+      min-width: 0;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 15;
+      display: flex;
+      min-height: 72px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      padding: 12px clamp(18px, 3vw, 34px);
+      background: color-mix(in srgb, var(--bg) 90%, transparent);
+      border-bottom: 1px solid var(--separator);
+      backdrop-filter: saturate(150%) blur(18px);
+    }
+
+    .page-heading {
+      min-width: 0;
+    }
+
+    .page-heading h1 {
+      margin: 0;
+      font-size: clamp(1.25rem, 2vw, 1.55rem);
+      font-weight: 720;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+    }
+
+    .page-heading p {
+      margin: 4px 0 0;
+      overflow: hidden;
+      color: var(--secondary);
+      font-size: 0.78rem;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .top-actions {
+      display: flex;
+      flex-shrink: 0;
+      align-items: center;
+      gap: 9px;
+    }
+
+    .status-chip,
+    .quiet-chip {
+      display: inline-flex;
+      min-height: 32px;
+      align-items: center;
+      gap: 7px;
+      padding: 0 11px;
+      border-radius: 99px;
+      background: var(--surface);
+      border: 1px solid var(--separator);
+      color: var(--secondary);
+      font-size: 0.76rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .status-chip .status-dot {
+      width: 7px;
+      height: 7px;
+      background: var(--tertiary);
+      box-shadow: none;
+    }
+
+    body[data-session="active"] .status-chip {
+      background: var(--green-wash);
+      color: var(--green);
+      border-color: transparent;
+    }
+
+    body[data-session="active"] .status-chip .status-dot {
+      background: var(--green);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--green) 16%, transparent);
+      animation: pulse 1.7s ease-in-out infinite;
+    }
+
+    body[data-session="paused"] .status-chip {
+      background: var(--orange-wash);
+      color: var(--orange);
+      border-color: transparent;
+    }
+
+    body[data-session="paused"] .status-chip .status-dot {
+      background: var(--orange);
+    }
+
+    .button {
+      display: inline-flex;
+      min-height: 44px;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 0 16px;
+      border: 1px solid transparent;
+      border-radius: 12px;
+      background: var(--surface-strong);
+      color: var(--label);
+      font-weight: 650;
+      line-height: 1;
+      white-space: nowrap;
+    }
+
+    .button:hover:not(:disabled) {
+      background: color-mix(in srgb, var(--surface-strong) 75%, var(--label) 6%);
+    }
+
+    .button:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    .button-primary {
+      background: var(--accent);
+      color: #ffffff;
+    }
+
+    .button-primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+    }
+
+    .button-quiet {
+      background: transparent;
+      border-color: var(--separator);
+    }
+
+    .button-quiet:hover:not(:disabled) {
+      background: var(--surface-soft);
+    }
+
+    .button-danger {
+      background: var(--red-wash);
+      color: var(--red);
+    }
+
+    .button-danger:hover:not(:disabled) {
+      background: color-mix(in srgb, var(--red-wash) 82%, var(--red) 10%);
+    }
+
+    .button-small {
+      min-height: 36px;
+      padding: 0 12px;
+      border-radius: 10px;
+      font-size: 0.8rem;
+    }
+
+    .icon-button {
+      display: inline-grid;
+      width: 44px;
+      height: 44px;
+      flex: 0 0 auto;
+      place-items: center;
+      border: 0;
+      border-radius: 12px;
+      background: transparent;
+      color: var(--secondary);
+    }
+
+    .icon-button:hover {
+      background: var(--surface-soft);
+      color: var(--label);
+    }
+
+    .content {
+      padding: 22px clamp(18px, 3vw, 34px) 36px;
+    }
+
+    .view {
+      display: none;
+      max-width: 1440px;
+      margin: 0 auto;
+    }
+
+    .view.is-active {
+      display: block;
+      animation: view-in 0.28s var(--ease);
+    }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(310px, 0.82fr) minmax(430px, 1.38fr);
+      gap: 18px;
+      align-items: start;
+    }
+
+    .control-stack {
+      display: grid;
+      gap: 14px;
+    }
+
+    .panel,
+    .session-panel,
+    .voice-summary,
+    .history-card {
+      border: 1px solid var(--separator);
+      border-radius: var(--radius-lg);
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }
+
+    .panel {
+      padding: 17px;
+    }
+
+    .panel-heading,
+    .section-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .panel-heading h2,
+    .section-heading h2 {
+      margin: 0;
+      font-size: 0.9rem;
+      font-weight: 700;
+    }
+
+    .panel-note {
+      color: var(--secondary);
+      font-size: 0.72rem;
+    }
+
+    .segmented {
+      display: grid;
+      grid-auto-columns: 1fr;
+      grid-auto-flow: column;
+      gap: 2px;
+      padding: 3px;
+      border-radius: 11px;
+      background: var(--surface-strong);
+    }
+
+    .segmented button {
+      min-height: 34px;
+      padding: 0 9px;
+      border: 0;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--secondary);
+      font-size: 0.78rem;
+      font-weight: 600;
+    }
+
+    .segmented button[aria-pressed="true"] {
+      background: var(--surface);
+      color: var(--label);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
+    }
+
+    .mode-copy {
+      min-height: 20px;
+      margin: 10px 2px 0;
+      color: var(--secondary);
+      font-size: 0.76rem;
+      line-height: 1.45;
+    }
+
+    .language-route {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 44px minmax(0, 1fr);
+      align-items: end;
+      gap: 6px;
+      margin-top: 15px;
+    }
+
+    .field-label {
+      display: block;
+      margin: 0 0 5px 2px;
+      color: var(--secondary);
+      font-size: 0.7rem;
+      font-weight: 600;
+    }
+
+    .select-field {
+      width: 100%;
+      min-height: 42px;
+      padding: 0 30px 0 11px;
+      border: 1px solid var(--separator-strong);
+      border-radius: 10px;
+      appearance: none;
+      background-color: var(--surface-soft);
+      background-image:
+        linear-gradient(45deg, transparent 50%, var(--secondary) 50%),
+        linear-gradient(135deg, var(--secondary) 50%, transparent 50%);
+      background-position:
+        calc(100% - 15px) 18px,
+        calc(100% - 11px) 18px;
+      background-repeat: no-repeat;
+      background-size: 4px 4px, 4px 4px;
+      color: var(--label);
+      font-weight: 600;
+    }
+
+    .swap-button {
+      width: 44px;
+      height: 44px;
+      border: 1px solid var(--separator);
+      border-radius: 50%;
+      background: var(--surface-soft);
+      color: var(--secondary);
+    }
+
+    .swap-button:hover {
+      color: var(--accent-text);
+      background: var(--accent-wash);
+    }
+
+    .channel-row {
+      display: grid;
+      grid-template-columns: 40px minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 11px;
+      padding: 4px 0 12px;
+    }
+
+    .channel-row + .channel-row {
+      padding-top: 14px;
+      border-top: 1px solid var(--separator);
+    }
+
+    .channel-icon {
+      display: grid;
+      width: 40px;
+      height: 40px;
+      place-items: center;
+      border-radius: 12px;
+      background: var(--surface-soft);
+      color: var(--secondary);
+    }
+
+    .channel-row.is-focused .channel-icon {
+      background: var(--accent-wash);
+      color: var(--accent-text);
+    }
+
+    .channel-title {
+      margin: 0;
+      font-size: 0.86rem;
+      font-weight: 680;
+    }
+
+    .channel-description {
+      margin: 2px 0 0;
+      color: var(--secondary);
+      font-size: 0.72rem;
+    }
+
+    .switch {
+      position: relative;
+      display: inline-flex;
+      width: 46px;
+      height: 44px;
+      flex: 0 0 auto;
+      align-items: center;
+    }
+
+    .switch input {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      opacity: 0;
+      cursor: pointer;
+    }
+
+    .switch-track {
+      width: 100%;
+      height: 28px;
+      border-radius: 99px;
+      background: #b8bac1;
+      transition: background 0.18s ease;
+    }
+
+    .switch-track::after {
+      display: block;
+      width: 24px;
+      height: 24px;
+      margin: 2px;
+      border-radius: 50%;
+      background: #ffffff;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.27);
+      content: "";
+      transition: transform 0.2s var(--ease);
+    }
+
+    .switch input:checked + .switch-track {
+      background: var(--accent);
+    }
+
+    .switch input:checked + .switch-track::after {
+      transform: translateX(18px);
+    }
+
+    .switch input:focus-visible + .switch-track {
+      outline: 3px solid color-mix(in srgb, var(--accent) 42%, transparent);
+      outline-offset: 2px;
+    }
+
+    .channel-details {
+      margin: 0 0 2px 51px;
+      padding: 11px 12px;
+      border-radius: 12px;
+      background: var(--surface-soft);
+    }
+
+    .channel-details.is-off {
+      display: none;
+    }
+
+    .detail-line {
+      display: flex;
+      min-height: 31px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      color: var(--secondary);
+      font-size: 0.74rem;
+    }
+
+    .detail-line + .detail-line {
+      margin-top: 3px;
+    }
+
+    .inline-value {
+      overflow: hidden;
+      color: var(--label);
+      font-weight: 600;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .text-button {
+      min-width: 44px;
+      min-height: 32px;
+      padding: 0 5px;
+      border: 0;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--accent-text);
+      font-size: 0.76rem;
+      font-weight: 650;
+    }
+
+    .text-button:hover {
+      background: var(--accent-wash);
+    }
+
+    .source-choice {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .source-choice button {
+      min-height: 32px;
+      padding: 0 9px;
+      border: 0;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--secondary);
+      font-size: 0.72rem;
+      font-weight: 600;
+    }
+
+    .source-choice button[aria-pressed="true"] {
+      background: var(--surface);
+      color: var(--accent-text);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.09);
+    }
+
+    .key-row {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    kbd {
+      min-width: 34px;
+      padding: 4px 8px;
+      border: 1px solid var(--separator-strong);
+      border-bottom-width: 2px;
+      border-radius: 7px;
+      background: var(--surface);
+      color: var(--label);
+      font-family: var(--font);
+      font-size: 0.7rem;
+      font-weight: 650;
+      text-align: center;
+    }
+
+    .level-meter {
+      display: flex;
+      height: 20px;
+      align-items: center;
+      gap: 2px;
+    }
+
+    .level-meter i {
+      display: block;
+      width: 3px;
+      height: 4px;
+      border-radius: 2px;
+      background: var(--separator-strong);
+    }
+
+    .level-meter.is-testing i {
+      background: var(--green);
+      animation: meter 0.75s ease-in-out infinite alternate;
+    }
+
+    .level-meter i:nth-child(2) { animation-delay: -0.2s; }
+    .level-meter i:nth-child(3) { animation-delay: -0.42s; }
+    .level-meter i:nth-child(4) { animation-delay: -0.1s; }
+    .level-meter i:nth-child(5) { animation-delay: -0.35s; }
+    .level-meter i:nth-child(6) { animation-delay: -0.24s; }
+
+    .broadcast-list {
+      display: grid;
+      gap: 1px;
+    }
+
+    .broadcast-row {
+      display: flex;
+      min-height: 43px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .broadcast-row + .broadcast-row {
+      border-top: 1px solid var(--separator);
+    }
+
+    .broadcast-label {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+      color: var(--secondary);
+      font-size: 0.76rem;
+    }
+
+    .broadcast-label span:last-child {
+      overflow: hidden;
+      color: var(--label);
+      font-weight: 600;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .broadcast-actions {
+      display: flex;
+      gap: 7px;
+      margin-top: 12px;
+    }
+
+    .broadcast-actions .button {
+      flex: 1;
+    }
+
+    .session-panel {
+      position: sticky;
+      top: 94px;
+      min-height: 690px;
+      overflow: hidden;
+    }
+
+    .session-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 18px 20px 14px;
+    }
+
+    .session-head h2 {
+      margin: 0;
+      font-size: 1rem;
+      font-weight: 720;
+    }
+
+    .session-head p {
+      margin: 3px 0 0;
+      color: var(--secondary);
+      font-size: 0.74rem;
+    }
+
+    .session-time {
+      color: var(--secondary);
+      font-family: var(--mono);
+      font-size: 0.76rem;
+    }
+
+    .voice-stage {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin: 0 16px 15px;
+      padding: 10px;
+      border-radius: 15px;
+      background: #17181b;
+      color: #ffffff;
+    }
+
+    .voice-lane {
+      position: relative;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 7px 10px;
+      min-height: 92px;
+      padding: 12px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.055);
+    }
+
+    .voice-lane.is-focus {
+      border-color: rgba(102, 177, 255, 0.7);
+      background: rgba(10, 132, 255, 0.14);
+    }
+
+    .lane-label {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+      font-size: 0.76rem;
+      font-weight: 680;
+    }
+
+    .lane-label span:last-child {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .lane-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #686c75;
+    }
+
+    .voice-lane.is-live .lane-dot {
+      background: #53dc88;
+      box-shadow: 0 0 0 3px rgba(83, 220, 136, 0.14);
+    }
+
+    .lane-state {
+      color: #c4c7ce;
+      font-size: 0.66rem;
+      white-space: nowrap;
+    }
+
+    .waveform {
+      grid-column: 1 / -1;
+      display: flex;
+      height: 26px;
+      align-items: center;
+      gap: 3px;
+      opacity: 0.58;
+    }
+
+    .waveform i {
+      display: block;
+      width: 3px;
+      height: calc(4px + (var(--n, 1) * 2.2px));
+      max-height: 23px;
+      border-radius: 3px;
+      background: #aeb2ba;
+    }
+
+    .voice-lane.is-live .waveform {
+      opacity: 1;
+    }
+
+    .voice-lane.is-live .waveform i {
+      background: #69b7ff;
+      animation: wave 0.7s ease-in-out infinite alternate;
+      animation-delay: calc(var(--n, 1) * -0.09s);
+    }
+
+    .voice-lane.is-live .waveform i:nth-child(3n) {
+      background: #55dd8d;
+    }
+
+    .conversation {
+      display: grid;
+      gap: 4px;
+      max-height: 430px;
+      padding: 0 20px 10px;
+      overflow: auto;
+      scrollbar-color: var(--separator-strong) transparent;
+    }
+
+    .conversation-date {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 2px 0 7px;
+      color: var(--tertiary);
+      font-size: 0.67rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .conversation-date::before,
+    .conversation-date::after {
+      height: 1px;
+      flex: 1;
+      background: var(--separator);
+      content: "";
+    }
+
+    .message {
+      display: grid;
+      grid-template-columns: 34px minmax(0, 1fr);
+      gap: 10px;
+      padding: 11px 6px 13px;
+      border-radius: 12px;
+    }
+
+    .message.is-current {
+      background: var(--surface-soft);
+    }
+
+    .message-avatar {
+      display: grid;
+      width: 34px;
+      height: 34px;
+      place-items: center;
+      border-radius: 11px;
+      background: var(--surface-strong);
+      color: var(--secondary);
+    }
+
+    .message.mine .message-avatar {
+      background: var(--accent-wash);
+      color: var(--accent-text);
+    }
+
+    .message-meta {
+      display: flex;
+      min-height: 22px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      color: var(--secondary);
+      font-size: 0.7rem;
+      font-weight: 620;
+    }
+
+    .message-meta time {
+      color: var(--tertiary);
+      font-family: var(--mono);
+      font-size: 0.65rem;
+      font-weight: 500;
+    }
+
+    .message-text {
+      display: grid;
+      gap: 5px;
+      margin: 4px 0 0;
+    }
+
+    .original-text {
+      margin: 0;
+      color: var(--secondary);
+      font-size: 0.79rem;
+    }
+
+    .translation-text {
+      margin: 0;
+      color: var(--label);
+      font-size: 0.92rem;
+      font-weight: 560;
+      line-height: 1.55;
+    }
+
+    .spoken-tag {
+      display: inline-flex;
+      min-height: 23px;
+      align-items: center;
+      gap: 5px;
+      margin-top: 7px;
+      padding: 0 8px;
+      border-radius: 99px;
+      background: var(--accent-wash);
+      color: var(--accent-text);
+      font-size: 0.64rem;
+      font-weight: 680;
+    }
+
+    .session-footer {
+      display: flex;
+      min-height: 66px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 16px 12px;
+      border-top: 1px solid var(--separator);
+      background: var(--surface-soft);
+    }
+
+    .subtitle-summary {
+      display: flex;
+      min-width: 0;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .subtitle-summary .channel-icon {
+      width: 36px;
+      height: 36px;
+      background: var(--surface);
+    }
+
+    .subtitle-summary strong {
+      display: block;
+      font-size: 0.77rem;
+    }
+
+    .subtitle-summary span {
+      display: block;
+      overflow: hidden;
+      color: var(--secondary);
+      font-size: 0.68rem;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* Voice library */
+    .voice-summary {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 20px;
+      padding: 22px;
+      margin-bottom: 18px;
+    }
+
+    .eyebrow {
+      margin: 0 0 4px;
+      color: var(--accent-text);
+      font-size: 0.68rem;
+      font-weight: 720;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .voice-summary h2 {
+      margin: 0;
+      font-size: 1.3rem;
+      line-height: 1.25;
+    }
+
+    .voice-summary p:last-child {
+      max-width: 620px;
+      margin: 7px 0 0;
+      color: var(--secondary);
+      font-size: 0.8rem;
+    }
+
+    .summary-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .voice-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 12px;
+    }
+
+    .voice-toolbar .segmented {
+      width: min(100%, 430px);
+    }
+
+    .voice-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .voice-card {
+      position: relative;
+      display: grid;
+      gap: 14px;
+      min-height: 176px;
+      padding: 17px;
+      border: 1px solid var(--separator);
+      border-radius: 17px;
+      background: var(--surface);
+      text-align: left;
+      transition: border-color 0.16s ease, transform 0.16s ease, background 0.16s ease;
+    }
+
+    .voice-card:hover {
+      border-color: var(--separator-strong);
+      transform: translateY(-1px);
+    }
+
+    .voice-card.is-selected {
+      border-color: var(--accent);
+      background: var(--accent-wash);
+      box-shadow: inset 0 0 0 1px var(--accent);
+    }
+
+    .voice-card.is-hidden {
+      display: none;
+    }
+
+    .voice-card-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .voice-orbit {
+      position: relative;
+      display: grid;
+      width: 48px;
+      height: 48px;
+      place-items: center;
+      border-radius: 50%;
+      background: var(--surface-strong);
+      color: var(--secondary);
+      overflow: hidden;
+    }
+
+    .voice-orbit::before,
+    .voice-orbit::after {
+      position: absolute;
+      border: 1px solid currentColor;
+      border-radius: 50%;
+      opacity: 0.22;
+      content: "";
+    }
+
+    .voice-orbit::before { inset: 8px; }
+    .voice-orbit::after { inset: 15px; background: currentColor; opacity: 0.4; }
+
+    .voice-card.is-selected .voice-orbit {
+      background: var(--accent);
+      color: #ffffff;
+    }
+
+    .check-mark {
+      display: none;
+      width: 22px;
+      height: 22px;
+      place-items: center;
+      border-radius: 50%;
+      background: var(--accent);
+      color: white;
+    }
+
+    .voice-card.is-selected .check-mark {
+      display: grid;
+    }
+
+    .voice-name {
+      display: block;
+      margin: 0 0 3px;
+      font-size: 0.93rem;
+      font-weight: 700;
+    }
+
+    .voice-desc {
+      display: block;
+      margin: 0;
+      color: var(--secondary);
+      font-size: 0.73rem;
+    }
+
+    .voice-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      color: var(--tertiary);
+      font-size: 0.68rem;
+    }
+
+    .voice-play {
+      display: inline-flex;
+      min-height: 34px;
+      align-items: center;
+      gap: 6px;
+      padding: 0 10px;
+      border: 0;
+      border-radius: 9px;
+      background: var(--surface-soft);
+      color: var(--label);
+      font-size: 0.71rem;
+      font-weight: 650;
+      z-index: 1;
+    }
+
+    .voice-play:hover {
+      background: var(--surface-strong);
+    }
+
+    .voice-play.is-playing {
+      background: var(--accent-wash);
+      color: var(--accent-text);
+    }
+
+    /* History */
+    .history-layout {
+      display: grid;
+      grid-template-columns: minmax(280px, 0.8fr) minmax(360px, 1.2fr);
+      gap: 16px;
+    }
+
+    .history-list {
+      display: grid;
+      gap: 10px;
+    }
+
+    .history-card {
+      display: block;
+      width: 100%;
+      padding: 16px;
+      color: inherit;
+      text-align: left;
+    }
+
+    .history-card:hover,
+    .history-card.is-selected {
+      border-color: var(--accent);
+      background: var(--accent-wash);
+    }
+
+    .history-topline,
+    .history-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .history-topline {
+      font-weight: 680;
+    }
+
+    .history-topline time,
+    .history-meta {
+      color: var(--secondary);
+      font-size: 0.7rem;
+      font-weight: 500;
+    }
+
+    .history-preview {
+      margin: 8px 0 13px;
+      overflow: hidden;
+      color: var(--secondary);
+      font-size: 0.76rem;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .history-detail {
+      position: sticky;
+      top: 94px;
+      min-height: 520px;
+      padding: 20px;
+      border: 1px solid var(--separator);
+      border-radius: var(--radius-lg);
+      background: var(--surface);
+    }
+
+    .history-detail h2 {
+      margin: 0;
+      font-size: 1rem;
+    }
+
+    .history-detail > p {
+      margin: 4px 0 18px;
+      color: var(--secondary);
+      font-size: 0.74rem;
+    }
+
+    .history-transcript {
+      display: grid;
+      gap: 13px;
+    }
+
+    .history-line {
+      padding-left: 13px;
+      border-left: 2px solid var(--separator-strong);
+    }
+
+    .history-line.mine {
+      border-left-color: var(--accent);
+    }
+
+    .history-line small {
+      color: var(--secondary);
+    }
+
+    .history-line p {
+      margin: 2px 0 0;
+      font-size: 0.82rem;
+    }
+
+    /* Floating subtitle preview */
+    .subtitle-preview {
+      position: fixed;
+      left: 50%;
+      bottom: 28px;
+      z-index: 60;
+      display: none;
+      width: min(760px, calc(100vw - 28px));
+      padding: 10px 14px 14px;
+      border: 1px solid rgba(255, 255, 255, 0.13);
+      border-radius: 17px;
+      background: rgba(20, 21, 24, 0.94);
+      box-shadow: var(--shadow-float);
+      color: #ffffff;
+      transform: translateX(-50%);
+    }
+
+    .subtitle-preview.is-visible {
+      display: block;
+      animation: subtitle-in 0.3s var(--ease);
+    }
+
+    .subtitle-handle {
+      width: 34px;
+      height: 4px;
+      margin: 0 auto 8px;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.32);
+    }
+
+    .subtitle-columns {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+    }
+
+    .subtitle-column {
+      min-width: 0;
+      padding: 3px 13px 5px;
+    }
+
+    .subtitle-column + .subtitle-column {
+      border-left: 1px solid rgba(255, 255, 255, 0.18);
+    }
+
+    .subtitle-column small {
+      display: block;
+      margin-bottom: 4px;
+      color: #c7c9d0;
+      font-size: 0.65rem;
+      font-weight: 650;
+    }
+
+    .subtitle-column p {
+      margin: 0;
+      font-size: 0.87rem;
+      line-height: 1.45;
+    }
+
+    .subtitle-close {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      color: #e3e4e8;
+    }
+
+    .subtitle-close:hover {
+      background: rgba(255, 255, 255, 0.12);
+      color: white;
+    }
+
+    /* Dialogs and popovers */
+    dialog {
+      width: min(560px, calc(100vw - 28px));
+      max-height: min(720px, calc(100vh - 32px));
+      padding: 0;
+      overflow: hidden;
+      border: 1px solid var(--separator);
+      border-radius: 21px;
+      background: var(--surface);
+      color: var(--label);
+      box-shadow: var(--shadow-float);
+    }
+
+    dialog::backdrop {
+      background: rgba(14, 15, 18, 0.42);
+      backdrop-filter: blur(4px);
+    }
+
+    .dialog-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 17px 18px 11px;
+    }
+
+    .dialog-head h2 {
+      margin: 0;
+      font-size: 1.02rem;
+    }
+
+    .dialog-body {
+      max-height: calc(100vh - 110px);
+      padding: 3px 18px 19px;
+      overflow: auto;
+    }
+
+    .dialog-copy {
+      margin: 0 0 15px;
+      color: var(--secondary);
+      font-size: 0.78rem;
+    }
+
+    .dialog-tabs {
+      margin-bottom: 14px;
+    }
+
+    .settings-section[hidden] {
+      display: none;
+    }
+
+    .form-group {
+      overflow: hidden;
+      border: 1px solid var(--separator);
+      border-radius: 13px;
+      background: var(--surface-soft);
+    }
+
+    .form-row {
+      display: flex;
+      min-height: 52px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 9px 13px;
+    }
+
+    .form-row + .form-row {
+      border-top: 1px solid var(--separator);
+    }
+
+    .form-row strong {
+      display: block;
+      font-size: 0.8rem;
+    }
+
+    .form-row small {
+      display: block;
+      margin-top: 2px;
+      color: var(--secondary);
+      font-size: 0.69rem;
+    }
+
+    .dialog-foot {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 16px;
+    }
+
+    .device-list {
+      display: grid;
+      gap: 7px;
+    }
+
+    .device-option {
+      display: flex;
+      min-height: 58px;
+      align-items: center;
+      gap: 12px;
+      width: 100%;
+      padding: 9px 12px;
+      border: 1px solid var(--separator);
+      border-radius: 13px;
+      background: var(--surface-soft);
+      text-align: left;
+    }
+
+    .device-option:hover {
+      border-color: var(--separator-strong);
+    }
+
+    .device-option[aria-pressed="true"] {
+      border-color: var(--accent);
+      background: var(--accent-wash);
+    }
+
+    .device-option strong,
+    .device-option small {
+      display: block;
+    }
+
+    .device-option strong {
+      font-size: 0.82rem;
+    }
+
+    .device-option small {
+      color: var(--secondary);
+      font-size: 0.7rem;
+    }
+
+    .toast-region {
+      position: fixed;
+      right: 18px;
+      bottom: 18px;
+      z-index: 80;
+      display: grid;
+      gap: 8px;
+      width: min(350px, calc(100vw - 36px));
+      pointer-events: none;
+    }
+
+    .toast {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 14px;
+      border: 1px solid var(--separator);
+      border-radius: 13px;
+      background: var(--surface);
+      box-shadow: var(--shadow-float);
+      font-size: 0.78rem;
+      font-weight: 580;
+      animation: toast-in 0.24s var(--ease);
+    }
+
+    .toast .icon {
+      color: var(--green);
+    }
+
+    /* Narrow layouts */
+    .mobile-tabbar {
+      display: none;
+    }
+
+    @media (max-width: 1120px) {
+      .workspace {
+        grid-template-columns: 312px minmax(0, 1fr);
+      }
+
+      .voice-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 899px) {
+      .app-shell {
+        display: block;
+      }
+
+      .sidebar {
+        display: none;
+      }
+
+      .topbar {
+        min-height: 64px;
+        padding: 10px 16px;
+      }
+
+      .page-heading p {
+        display: none;
+      }
+
+      .content {
+        padding: 16px 16px 108px;
+      }
+
+      .workspace {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .session-panel {
+        position: static;
+        min-height: 0;
+      }
+
+      .mobile-tabbar {
+        position: fixed;
+        left: 50%;
+        bottom: calc(10px + env(safe-area-inset-bottom));
+        z-index: 50;
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 4px;
+        width: min(420px, calc(100vw - 24px));
+        padding: 5px;
+        border: 1px solid var(--separator);
+        border-radius: 19px;
+        background: color-mix(in srgb, var(--surface) 94%, transparent);
+        box-shadow: var(--shadow-float);
+        transform: translateX(-50%);
+        backdrop-filter: blur(18px) saturate(150%);
+      }
+
+      .mobile-tabbar button {
+        display: flex;
+        min-height: 48px;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        border: 0;
+        border-radius: 14px;
+        background: transparent;
+        color: var(--secondary);
+        font-size: 0.69rem;
+        font-weight: 620;
+      }
+
+      .mobile-tabbar button[aria-current="page"] {
+        background: var(--accent-wash);
+        color: var(--accent-text);
+      }
+
+      .history-layout {
+        grid-template-columns: 1fr;
+      }
+
+      .history-detail {
+        position: static;
+        min-height: 0;
+      }
+
+      .segmented button,
+      .text-button,
+      .source-choice button,
+      .voice-play,
+      .button-small,
+      .select-field {
+        min-height: 44px;
+      }
+    }
+
+    @media (min-width: 900px) and (max-height: 930px) {
+      .topbar {
+        min-height: 60px;
+        padding-top: 8px;
+        padding-bottom: 8px;
+      }
+
+      .content {
+        padding-top: 8px;
+        padding-bottom: 10px;
+      }
+
+      .control-stack {
+        gap: 10px;
+      }
+
+      .panel {
+        padding: 11px;
+      }
+
+      .panel-heading {
+        margin-bottom: 8px;
+      }
+
+      .channel-row {
+        padding-bottom: 8px;
+      }
+
+      .channel-details {
+        padding-top: 7px;
+        padding-bottom: 7px;
+      }
+
+      .channel-details .switch {
+        height: 28px;
+      }
+
+      .detail-line {
+        min-height: 28px;
+      }
+
+      .session-panel {
+        display: flex;
+        min-height: 0;
+        height: calc(100vh - 80px);
+        flex-direction: column;
+      }
+
+      .session-head {
+        padding-top: 14px;
+        padding-bottom: 10px;
+      }
+
+      .voice-stage {
+        margin-bottom: 10px;
+      }
+
+      .conversation {
+        min-height: 120px;
+        max-height: none;
+        flex: 1;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .status-chip {
+        display: none;
+      }
+
+      .top-actions .button {
+        min-height: 44px;
+        padding: 0 12px;
+      }
+
+      #stopSession {
+        display: none;
+      }
+
+      .voice-stage,
+      .subtitle-columns {
+        grid-template-columns: 1fr;
+      }
+
+      .subtitle-column + .subtitle-column {
+        margin-top: 9px;
+        padding-top: 9px;
+        border-top: 1px solid rgba(255, 255, 255, 0.18);
+        border-left: 0;
+      }
+
+      .session-footer {
+        align-items: flex-start;
+        flex-direction: column;
+      }
+
+      .session-footer .button {
+        width: 100%;
+      }
+
+      .voice-summary {
+        grid-template-columns: 1fr;
+      }
+
+      .summary-controls {
+        align-items: stretch;
+        flex-direction: column;
+      }
+
+      .voice-toolbar {
+        align-items: flex-start;
+        flex-direction: column;
+      }
+
+      .voice-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .language-route {
+        grid-template-columns: 1fr 44px 1fr;
+      }
+
+      .control-stack .panel {
+        padding: 15px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        scroll-behavior: auto !important;
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+
+    @media (prefers-reduced-transparency: reduce) {
+      .topbar,
+      .mobile-tabbar {
+        background: var(--surface);
+        backdrop-filter: none;
+      }
+
+      dialog::backdrop {
+        backdrop-filter: none;
+      }
+    }
+
+    @media (prefers-contrast: more) {
+      :root {
+        --separator: rgba(60, 60, 67, 0.42);
+        --separator-strong: rgba(60, 60, 67, 0.62);
+      }
+    }
+
+    @keyframes pulse {
+      50% { opacity: 0.45; transform: scale(0.88); }
+    }
+
+    @keyframes meter {
+      from { height: 4px; }
+      to { height: 19px; }
+    }
+
+    @keyframes wave {
+      from { transform: scaleY(0.35); }
+      to { transform: scaleY(1); }
+    }
+
+    @keyframes view-in {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes subtitle-in {
+      from { opacity: 0; transform: translate(-50%, 18px); }
+      to { opacity: 1; transform: translate(-50%, 0); }
+    }
+
+    @keyframes toast-in {
+      from { opacity: 0; transform: translateY(9px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body data-session="idle">
+  <a class="skip-link" href="#mainContent">跳到主要内容</a>
+
+  <!-- One consistent, self-contained set of interface icons. -->
+  <svg class="sr-only" aria-hidden="true">
+    <symbol id="i-languages" viewBox="0 0 24 24">
+      <path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"></path>
+    </symbol>
+    <symbol id="i-voices" viewBox="0 0 24 24">
+      <path d="M12 3v18M8 7v10M4 10v4M16 7v10M20 10v4"></path>
+    </symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path>
+    </symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24">
+      <path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z"></path>
+      <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-2.83 2.83-.06-.06a1.7 1.7 0 0 0-1.88-.34 1.7 1.7 0 0 0-1.03 1.56V21h-4v-.09A1.7 1.7 0 0 0 9 19.35a1.7 1.7 0 0 0-1.88.34l-.06.06-2.83-2.83.06-.06A1.7 1.7 0 0 0 4.63 15 1.7 1.7 0 0 0 3.07 14H3v-4h.09A1.7 1.7 0 0 0 4.65 9a1.7 1.7 0 0 0-.34-1.88l-.06-.06 2.83-2.83.06.06A1.7 1.7 0 0 0 9 4.63h.02A1.7 1.7 0 0 0 10 3.07V3h4v.09A1.7 1.7 0 0 0 15 4.65a1.7 1.7 0 0 0 1.88-.34l.06-.06 2.83 2.83-.06.06A1.7 1.7 0 0 0 19.37 9v.02A1.7 1.7 0 0 0 20.93 10H21v4h-.09a1.7 1.7 0 0 0-1.51 1Z"></path>
+    </symbol>
+    <symbol id="i-mic" viewBox="0 0 24 24">
+      <rect x="9" y="2" width="6" height="12" rx="3"></rect><path d="M5 10a7 7 0 0 0 14 0M12 17v5M8 22h8"></path>
+    </symbol>
+    <symbol id="i-headphones" viewBox="0 0 24 24">
+      <path d="M4 14v-2a8 8 0 0 1 16 0v2M4 14h3v6H5a1 1 0 0 1-1-1v-5ZM20 14h-3v6h2a1 1 0 0 0 1-1v-5Z"></path>
+    </symbol>
+    <symbol id="i-gamepad" viewBox="0 0 24 24">
+      <path d="M7 7h10a4 4 0 0 1 3.7 5.5l-1.4 4a2.7 2.7 0 0 1-4.5 1L13 16h-2l-1.8 1.5a2.7 2.7 0 0 1-4.5-1l-1.4-4A4 4 0 0 1 7 7Z"></path><path d="M8 10v4M6 12h4M15 11h.01M18 13h.01"></path>
+    </symbol>
+    <symbol id="i-volume" viewBox="0 0 24 24">
+      <path d="M11 5 6 9H3v6h3l5 4V5ZM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"></path>
+    </symbol>
+    <symbol id="i-cc" viewBox="0 0 24 24">
+      <rect x="3" y="5" width="18" height="14" rx="3"></rect><path d="M10 10a2 2 0 1 0 0 4M17 10a2 2 0 1 0 0 4"></path>
+    </symbol>
+    <symbol id="i-swap" viewBox="0 0 24 24">
+      <path d="m7 7 3-3-3-3M4 4h13M17 17l-3 3 3 3M20 20H7"></path>
+    </symbol>
+    <symbol id="i-play" viewBox="0 0 24 24">
+      <path d="m8 5 11 7-11 7V5Z"></path>
+    </symbol>
+    <symbol id="i-check" viewBox="0 0 24 24">
+      <path d="m5 12 4 4L19 6"></path>
+    </symbol>
+    <symbol id="i-close" viewBox="0 0 24 24">
+      <path d="m6 6 12 12M18 6 6 18"></path>
+    </symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24">
+      <path d="m9 18 6-6-6-6"></path>
+    </symbol>
+  </svg>
+
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="主导航">
+      <div class="brand">
+        <img class="brand-mark" src="lingyi.svg" width="38" height="38" alt="">
+        <div>
+          <p class="brand-name">聆译</p>
+          <p class="brand-subtitle">听到彼此，说回游戏</p>
+        </div>
+      </div>
+
+      <nav class="nav-list" aria-label="工作区">
+        <button class="nav-item" type="button" data-nav="live" aria-current="page">
+          <svg class="icon" aria-hidden="true"><use href="#i-languages"></use></svg>实时翻译
+        </button>
+        <button class="nav-item" type="button" data-nav="voices">
+          <svg class="icon" aria-hidden="true"><use href="#i-voices"></use></svg>音色库
+        </button>
+        <button class="nav-item" type="button" data-nav="history">
+          <svg class="icon" aria-hidden="true"><use href="#i-clock"></use></svg>历史记录
+        </button>
+      </nav>
+
+      <div class="sidebar-spacer"></div>
+
+      <div class="local-status">
+        <div class="status-line"><span class="status-dot"></span>本地模型已就绪</div>
+        <p>faster-whisper small<br>没有网络也能开始翻译</p>
+      </div>
+
+      <div class="sidebar-tools">
+        <button class="tool-button" type="button" id="openDevices" aria-haspopup="dialog">
+          <svg class="icon" aria-hidden="true"><use href="#i-mic"></use></svg>
+          <span id="sidebarMicLabel">麦克风</span>
+        </button>
+        <button class="tool-button" type="button" id="openSettings" aria-haspopup="dialog">
+          <svg class="icon" aria-hidden="true"><use href="#i-settings"></use></svg>设置
+        </button>
+      </div>
+    </aside>
+
+    <div class="main-shell">
+      <header class="topbar">
+        <div class="page-heading">
+          <h1 id="pageTitle">实时翻译</h1>
+          <p id="pageSubtitle">对话、声音与字幕都可以在这一页完成设置</p>
+        </div>
+        <div class="top-actions">
+          <span class="status-chip" aria-live="polite">
+            <span class="status-dot"></span><span id="sessionStatus">准备开始</span>
+          </span>
+          <button class="button button-danger" type="button" id="stopSession" hidden>停止会话</button>
+          <button class="button button-primary" type="button" id="startSession">
+            <svg class="icon" aria-hidden="true"><use href="#i-play"></use></svg>
+            <span id="startLabel">开始翻译</span>
+          </button>
+        </div>
+      </header>
+
+      <main class="content" id="mainContent" tabindex="-1">
+        <section class="view is-active" data-view="live" aria-labelledby="pageTitle">
+          <div class="workspace">
+            <div class="control-stack">
+              <section class="panel" aria-labelledby="directionHeading">
+                <div class="panel-heading">
+                  <h2 id="directionHeading">翻译方向</h2>
+                  <span class="panel-note">中英互译</span>
+                </div>
+                <div class="segmented" role="group" aria-label="选择翻译方向">
+                  <button type="button" data-direction="both" aria-pressed="true">双向翻译</button>
+                  <button type="button" data-direction="opponent" aria-pressed="false">对方语音</button>
+                </div>
+                <p class="mode-copy" id="modeCopy">翻译对方的声音。按住说话键，我方译文会通过虚拟麦克风播报给对方。</p>
+
+                <div class="language-route">
+                  <label>
+                    <span class="field-label">我方语言</span>
+                    <select class="select-field" id="myLanguage" aria-label="我方语言">
+                      <option value="中文">中文</option>
+                      <option value="英语">英语</option>
+                    </select>
+                  </label>
+                  <button class="swap-button" type="button" id="swapLanguages" aria-label="交换两种语言">
+                    <svg class="icon" style="margin:auto" aria-hidden="true"><use href="#i-swap"></use></svg>
+                  </button>
+                  <label>
+                    <span class="field-label">对方语言</span>
+                    <select class="select-field" id="otherLanguage" aria-label="对方语言">
+                      <option value="英语" selected>英语</option>
+                      <option value="中文">中文</option>
+                    </select>
+                  </label>
+                </div>
+              </section>
+
+              <section class="panel" aria-labelledby="channelHeading">
+                <div class="panel-heading">
+                  <h2 id="channelHeading">声音连接</h2>
+                  <span class="panel-note">两路声音独立控制</span>
+                </div>
+
+                <div class="channel-row is-focused" data-channel-row="opponent">
+                  <div class="channel-icon"><svg class="icon" aria-hidden="true"><use href="#i-gamepad"></use></svg></div>
+                  <div>
+                    <p class="channel-title">对方的声音</p>
+                    <p class="channel-description">听清队友在游戏里说什么</p>
+                  </div>
+                  <label class="switch" aria-label="启用对方语音翻译">
+                    <input type="checkbox" id="opponentSwitch" checked>
+                    <span class="switch-track"></span>
+                  </label>
+                </div>
+                <div class="channel-details" id="opponentDetails">
+                  <div class="detail-line">
+                    <span>声音来源</span>
+                    <div class="source-choice" role="group" aria-label="对方声音来源">
+                      <button type="button" data-source="system" aria-pressed="true">整机音频</button>
+                      <button type="button" data-source="app" aria-pressed="false">选择应用</button>
+                    </div>
+                  </div>
+                  <div class="detail-line"><span>字幕</span><span class="inline-value">游戏内悬浮显示</span></div>
+                  <div class="detail-line"><span>语音播报</span><span class="inline-value">仅本机播放</span></div>
+                </div>
+
+                <div class="channel-row is-focused" data-channel-row="mine">
+                  <div class="channel-icon"><svg class="icon" aria-hidden="true"><use href="#i-mic"></use></svg></div>
+                  <div>
+                    <p class="channel-title">我的声音</p>
+                    <p class="channel-description">开启我方播报，按住说话键把译文发给对方</p>
+                  </div>
+                  <label class="switch">
+                    <input type="checkbox" id="mineSwitch" aria-label="开启我方播报" checked>
+                    <span class="switch-track"></span>
+                  </label>
+                </div>
+                <div class="channel-details" id="mineDetails">
+                  <div class="detail-line">
+                    <span>说话按键</span>
+                    <button class="text-button" type="button" id="captureKey"><kbd id="pttKey">V</kbd></button>
+                  </div>
+                  <div class="detail-line">
+                    <span>麦克风测试</span>
+                    <div class="key-row">
+                      <div class="level-meter" id="micMeter" aria-hidden="true">
+                        <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+                      </div>
+                      <button class="text-button" type="button" id="micTest">测试</button>
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              <section class="panel" aria-labelledby="broadcastHeading">
+                <div class="panel-heading">
+                  <h2 id="broadcastHeading">播报与字幕</h2>
+                  <button class="text-button" type="button" data-nav="voices">更换音色</button>
+                </div>
+                <div class="broadcast-list">
+                  <div class="broadcast-row">
+                    <div class="broadcast-label">
+                      <svg class="icon" aria-hidden="true"><use href="#i-voices"></use></svg>
+                      <span id="selectedVoiceSummary">中文女声 1 · Kokoro</span>
+                    </div>
+                    <span class="status-dot" title="语音模型可用"></span>
+                  </div>
+                  <div class="broadcast-row">
+                    <div class="broadcast-label">
+                      <svg class="icon" aria-hidden="true"><use href="#i-volume"></use></svg>
+                      <span>CABLE Input (VB-Cable)</span>
+                    </div>
+                    <button class="text-button" type="button" id="openAudioSettings">检查</button>
+                  </div>
+                  <div class="broadcast-row">
+                    <div class="broadcast-label">
+                      <svg class="icon" aria-hidden="true"><use href="#i-cc"></use></svg>
+                      <span>桌面悬浮字幕</span>
+                    </div>
+                    <label class="switch" aria-label="显示桌面悬浮字幕">
+                      <input type="checkbox" id="subtitleSwitch" checked>
+                      <span class="switch-track"></span>
+                    </label>
+                  </div>
+                </div>
+                <div class="broadcast-actions">
+                  <button class="button button-quiet button-small" type="button" id="previewSubtitles">
+                    <svg class="icon" aria-hidden="true"><use href="#i-cc"></use></svg>预览字幕
+                  </button>
+                  <button class="button button-quiet button-small" type="button" id="testVoice">
+                    <svg class="icon" aria-hidden="true"><use href="#i-volume"></use></svg>测试我方播报
+                  </button>
+                </div>
+              </section>
+            </div>
+
+            <section class="session-panel" aria-labelledby="sessionHeading">
+              <div class="session-head">
+                <div>
+                  <h2 id="sessionHeading">实时对话</h2>
+                  <p id="sessionLanguagePair">中文 ⇄ English · 本地翻译</p>
+                </div>
+                <span class="session-time" id="sessionTime">00:00</span>
+              </div>
+
+              <div class="voice-stage" aria-label="两路声音的实时状态">
+                <div class="voice-lane" id="opponentLane">
+                  <div class="lane-label"><span class="lane-dot"></span><span>对方 · 游戏声音</span></div>
+                  <span class="lane-state" id="opponentLaneState">等待声音</span>
+                  <div class="waveform" aria-hidden="true">
+                    <i style="--n:2"></i><i style="--n:5"></i><i style="--n:8"></i><i style="--n:4"></i><i style="--n:9"></i><i style="--n:6"></i><i style="--n:3"></i><i style="--n:7"></i><i style="--n:10"></i><i style="--n:5"></i><i style="--n:2"></i><i style="--n:6"></i><i style="--n:9"></i><i style="--n:4"></i><i style="--n:7"></i><i style="--n:3"></i>
+                  </div>
+                </div>
+                <div class="voice-lane" id="mineLane">
+                  <div class="lane-label"><span class="lane-dot"></span><span>我方 · 麦克风</span></div>
+                  <span class="lane-state" id="mineLaneState">按住 V 说话</span>
+                  <div class="waveform" aria-hidden="true">
+                    <i style="--n:3"></i><i style="--n:6"></i><i style="--n:9"></i><i style="--n:5"></i><i style="--n:8"></i><i style="--n:4"></i><i style="--n:10"></i><i style="--n:7"></i><i style="--n:3"></i><i style="--n:6"></i><i style="--n:9"></i><i style="--n:5"></i><i style="--n:4"></i><i style="--n:8"></i><i style="--n:2"></i><i style="--n:7"></i>
+                  </div>
+                </div>
+              </div>
+
+              <div class="conversation" id="conversation" aria-live="polite">
+                <div class="conversation-date">示例对话</div>
+                <article class="message">
+                  <div class="message-avatar"><svg class="icon" aria-hidden="true"><use href="#i-gamepad"></use></svg></div>
+                  <div>
+                    <div class="message-meta"><span>对方 · 游戏声音</span><time>20:42</time></div>
+                    <div class="message-text">
+                      <p class="original-text">I marked an enemy on the bridge. Can someone cover the right side?</p>
+                      <p class="translation-text">我在桥上标记了一个敌人。有人能看一下右边吗？</p>
+                    </div>
+                  </div>
+                </article>
+                <article class="message mine">
+                  <div class="message-avatar"><svg class="icon" aria-hidden="true"><use href="#i-mic"></use></svg></div>
+                  <div>
+                    <div class="message-meta"><span>我方 · 麦克风</span><time>20:42</time></div>
+                    <div class="message-text">
+                      <p class="original-text">我去右边，你们先往 B 点集合，我绕后。</p>
+                      <p class="translation-text">I’ll take the right side. Head to B first, and I’ll flank behind them.</p>
+                    </div>
+                    <span class="spoken-tag"><svg class="icon" style="width:13px;height:13px" aria-hidden="true"><use href="#i-volume"></use></svg>已播报给对方</span>
+                  </div>
+                </article>
+                <article class="message">
+                  <div class="message-avatar"><svg class="icon" aria-hidden="true"><use href="#i-gamepad"></use></svg></div>
+                  <div>
+                    <div class="message-meta"><span>对方 · 游戏声音</span><time>20:43</time></div>
+                    <div class="message-text">
+                      <p class="original-text">Copy that. I’ll hold the left lane.</p>
+                      <p class="translation-text">收到，我来守左边。</p>
+                    </div>
+                  </div>
+                </article>
+              </div>
+
+              <div class="session-footer">
+                <div class="subtitle-summary">
+                  <div class="channel-icon"><svg class="icon" aria-hidden="true"><use href="#i-cc"></use></svg></div>
+                  <div>
+                    <strong>悬浮字幕在桌面等待</strong>
+                    <span>置顶显示，不拦截游戏鼠标</span>
+                  </div>
+                </div>
+                <button class="button button-quiet button-small" type="button" data-preview>预览</button>
+              </div>
+            </section>
+          </div>
+        </section>
+
+        <section class="view" data-view="voices" aria-label="音色库">
+          <div class="voice-summary">
+            <div>
+              <p class="eyebrow">当前播报音色</p>
+              <h2 id="currentVoiceTitle">中文女声 1</h2>
+              <p id="currentVoiceDescription">清晰、自然的普通话女声，适合短句指令。英语译文会自动使用对应语言音色。</p>
+            </div>
+            <div class="summary-controls">
+              <button class="button button-quiet" type="button" id="previewCurrentVoice">
+                <svg class="icon" aria-hidden="true"><use href="#i-play"></use></svg>试听当前音色
+              </button>
+              <button class="button button-primary" type="button" id="applyVoice" disabled>应用音色</button>
+            </div>
+          </div>
+
+          <div class="voice-toolbar">
+            <div>
+              <p class="eyebrow">可用音色</p>
+              <div class="segmented" role="group" aria-label="筛选音色">
+                <button type="button" data-filter="all" aria-pressed="true">全部</button>
+                <button type="button" data-filter="zh" aria-pressed="false">中文</button>
+                <button type="button" data-filter="en" aria-pressed="false">English</button>
+              </div>
+            </div>
+            <span class="panel-note">Apache 2.0 · 均可离线使用</span>
+          </div>
+
+          <div class="voice-grid" id="voiceGrid">
+            <button class="voice-card is-selected" type="button" data-voice="中文女声 1" data-lang="zh" data-description="清晰、自然的普通话女声，适合短句指令。">
+              <span class="voice-card-top">
+                <span class="voice-orbit" aria-hidden="true"></span>
+                <span class="check-mark"><svg class="icon" style="width:14px;height:14px" aria-hidden="true"><use href="#i-check"></use></svg></span>
+              </span>
+              <span><span class="voice-name">中文女声 1</span><span class="voice-desc">清晰自然，适合游戏指令</span></span>
+              <span class="voice-meta"><span>Kokoro · 普通话</span><span class="voice-play"><svg class="icon" style="width:14px;height:14px" aria-hidden="true"><use href="#i-play"></use></svg>试听</span></span>
+            </button>
+            <button class="voice-card" type="button" data-voice="中文女声 2" data-lang="zh" data-description="语调更轻快的女声，适合语速较快的对话。">
+              <span class="voice-card-top">
+                <span class="voice-orbit" aria-hidden="true"></span>
+                <span class="check-mark"><svg class="icon" style="width:14px;height:14px" aria-hidden="true"><use href="#i-check"></use></svg></span>
+              </span>
+              <span><span class="voice-name">中文女声 2</span><span class="voice-desc">轻快明亮，短句更灵活</span></span>
+              <span class="voice-meta"><span>Kokoro · 普通话</span><span class="voice-play"><svg class="icon" style="width:14px;height:14px" aria-hidden="true"><use href="#i-play"></use></svg>试听</span></span>
+            </button>
+            <button class="voice-card" type="button" data-voice="中文男声 1" data-lang="zh" data-description="沉稳的普通话男声，适合战术沟通。">
+              <span class="voice-card-top">
+                <span class="voice-orbit" aria-hidden="true"></span>
+                <span class="check-mark"><svg class="icon" style="width:14px;height:14px" aria-hidden="true"><use href="#i-check"></use></svg></span>
+              </span>
+              <span><span class="voice-name">中文男声 1</span><span class="voice-desc">低调沉稳，适合战术沟通</span></span>
+              <span class="voice-meta"><span>Kokoro · 普通话</span><span class="voice-play"><svg class="icon" style="width:14px;height:14px" aria-hidden="true"><use href="#i-play"></use></svg>试听</span></span>
+            </button>
+            <button class="voice-card" type="button" data-voice="English · Maple" data-lang="en" data-description="清晰的北美英语女声，适合连续口语。">
+              <span class="voice-card-top">
+                <span class="voice-orbit" aria-hidden="true"></span>
+                <span class="check-mark"><svg class="icon" style="width:14px;height:14px" aria-hidden="true"><use href="#i-check"></use></svg></span>
+              </span>
+              <span><span class="voice-name">English · Maple</span><span class="voice-desc">清晰自然，适合连续对话</span></span>
+              <span class="voice-meta"><span>Kokoro · English</span><span class="voice-play"><svg class="icon" style="width:14px;height:14px" aria-hidden="true"><use href="#i-play"></use></svg>试听</span></span>
+            </button>
+            <button class="voice-card" type="button" data-voice="English · Sol" data-lang="en" data-description="声音更温暖的英语女声，适合轻松交流。">
+              <span class="voice-card-top">
+                <span class="voice-orbit" aria-hidden="true"></span>
+                <span class="check-mark"><svg class="icon" style="width:14px;height:14px" aria-hidden="true"><use href="#i-check"></use></svg></span>
+              </span>
+              <span><span class="voice-name">English · Sol</span><span class="voice-desc">嗓音温暖，适合轻松交流</span></span>
+              <span class="voice-meta"><span>Kokoro · English</span><span class="voice-play"><svg class="icon" style="width:14px;height:14px" aria-hidden="true"><use href="#i-play"></use></svg>试听</span></span>
+            </button>
+            <button class="voice-card" type="button" data-voice="English · Vale" data-lang="en" data-description="低一些的英语男声，适合清晰传达指令。">
+              <span class="voice-card-top">
+                <span class="voice-orbit" aria-hidden="true"></span>
+                <span class="check-mark"><svg class="icon" style="width:14px;height:14px" aria-hidden="true"><use href="#i-check"></use></svg></span>
+              </span>
+              <span><span class="voice-name">English · Vale</span><span class="voice-desc">音色较低，指令清楚</span></span>
+              <span class="voice-meta"><span>Kokoro · English</span><span class="voice-play"><svg class="icon" style="width:14px;height:14px" aria-hidden="true"><use href="#i-play"></use></svg>试听</span></span>
+            </button>
+          </div>
+        </section>
+
+        <section class="view" data-view="history" aria-label="历史记录">
+          <div class="history-layout">
+            <div>
+              <div class="section-heading">
+                <div>
+                  <p class="eyebrow">保存在本机</p>
+                  <h2>最近的翻译会话</h2>
+                </div>
+                <span class="panel-note">只保存文字</span>
+              </div>
+              <div class="history-list">
+                <button class="history-card is-selected" type="button" data-history="0">
+                  <span class="history-topline"><span>今晚 · 排位赛</span><time>20:42</time></span>
+                  <span class="history-preview">我在桥上标记了一个敌人。有人能看一下右边吗？</span>
+                  <span class="history-meta"><span>24 条翻译</span><span>中文 ⇄ English</span></span>
+                </button>
+                <button class="history-card" type="button" data-history="1">
+                  <span class="history-topline"><span>昨天 · 合作任务</span><time>22:16</time></span>
+                  <span class="history-preview">先别急着进门，等护盾好了再一起上。</span>
+                  <span class="history-meta"><span>17 条翻译</span><span>中文 ⇄ English</span></span>
+                </button>
+                <button class="history-card" type="button" data-history="2">
+                  <span class="history-topline"><span>12 月 15 日</span><time>19:08</time></span>
+                  <span class="history-preview">Could you repeat that? I missed the callout.</span>
+                  <span class="history-meta"><span>9 条翻译</span><span>中文 ⇄ English</span></span>
+                </button>
+              </div>
+            </div>
+            <article class="history-detail" aria-live="polite">
+              <p class="eyebrow" id="historyEyebrow">今晚 · 排位赛</p>
+              <h2 id="historyTitle">会话记录</h2>
+              <p id="historyMeta">20:42 · 24 条翻译 · 中文 ⇄ English</p>
+              <div class="history-transcript" id="historyTranscript">
+                <div class="history-line"><small>对方 · 20:42</small><p>我在桥上标记了一个敌人。有人能看一下右边吗？</p></div>
+                <div class="history-line mine"><small>我方 · 播报译文</small><p>I’ll take the right side. Head to B first, and I’ll flank behind them.</p></div>
+                <div class="history-line"><small>对方 · 20:43</small><p>收到，我来守左边。</p></div>
+                <div class="history-line mine"><small>我方 · 播报译文</small><p>Copy that. I’ll hold the left lane.</p></div>
+              </div>
+            </article>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <nav class="mobile-tabbar" aria-label="移动版导航">
+    <button type="button" data-nav="live" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#i-languages"></use></svg>翻译</button>
+    <button type="button" data-nav="voices"><svg class="icon" aria-hidden="true"><use href="#i-voices"></use></svg>音色</button>
+    <button type="button" data-nav="history"><svg class="icon" aria-hidden="true"><use href="#i-clock"></use></svg>历史</button>
+  </nav>
+
+  <aside class="subtitle-preview" id="subtitlePreview" aria-label="悬浮字幕预览">
+    <div class="subtitle-handle" aria-hidden="true"></div>
+    <button class="icon-button subtitle-close" type="button" id="closeSubtitlePreview" aria-label="关闭字幕预览">
+      <svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg>
+    </button>
+    <div class="subtitle-columns">
+      <div class="subtitle-column">
+        <small>对方 · English</small>
+        <p>Copy that. I’ll hold the left lane.</p>
+      </div>
+      <div class="subtitle-column">
+        <small>中文译文</small>
+        <p>收到，我来守左边。</p>
+      </div>
+    </div>
+  </aside>
+
+  <dialog id="deviceDialog" aria-labelledby="deviceDialogTitle">
+    <div class="dialog-head">
+      <h2 id="deviceDialogTitle">选择输入设备</h2>
+      <button class="icon-button dialog-close" type="button" aria-label="关闭设备选择">
+        <svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg>
+      </button>
+    </div>
+    <div class="dialog-body">
+      <p class="dialog-copy">这是用来采集我方说话的麦克风，不会改变游戏里的麦克风设置。</p>
+      <div class="device-list">
+        <button class="device-option" type="button" data-device="USB 麦克风" aria-pressed="true">
+          <svg class="icon" aria-hidden="true"><use href="#i-mic"></use></svg>
+          <span><strong>USB 麦克风</strong><small>默认输入 · 48 kHz</small></span>
+        </button>
+        <button class="device-option" type="button" data-device="CABLE Output" aria-pressed="false">
+          <svg class="icon" aria-hidden="true"><use href="#i-mic"></use></svg>
+          <span><strong>CABLE Output (VB-Audio Virtual Cable)</strong><small>虚拟音频输入</small></span>
+        </button>
+        <button class="device-option" type="button" data-device="头戴式耳机麦克风" aria-pressed="false">
+          <svg class="icon" aria-hidden="true"><use href="#i-mic"></use></svg>
+          <span><strong>头戴式耳机麦克风</strong><small>已连接</small></span>
+        </button>
+      </div>
+      <div class="dialog-foot">
+        <button class="button button-quiet" type="button" data-dialog-close>取消</button>
+        <button class="button button-primary" type="button" id="useDevice">使用此设备</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="settingsDialog" aria-labelledby="settingsDialogTitle">
+    <div class="dialog-head">
+      <h2 id="settingsDialogTitle">设置</h2>
+      <button class="icon-button dialog-close" type="button" aria-label="关闭设置">
+        <svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg>
+      </button>
+    </div>
+    <div class="dialog-body">
+      <div class="segmented dialog-tabs" role="group" aria-label="设置分类">
+        <button type="button" data-settings-tab="audio" aria-pressed="true">声音</button>
+        <button type="button" data-settings-tab="subtitles" aria-pressed="false">字幕</button>
+        <button type="button" data-settings-tab="privacy" aria-pressed="false">隐私</button>
+      </div>
+
+      <section class="settings-section" data-settings-panel="audio">
+        <p class="dialog-copy">把播报译文送到虚拟麦克风，游戏就能像接收普通麦克风一样接收它。</p>
+        <div class="form-group">
+          <div class="form-row">
+            <div><strong>播报输出</strong><small>CABLE Input (VB-Audio Virtual Cable)</small></div>
+            <span class="quiet-chip">可用</span>
+          </div>
+          <div class="form-row">
+            <div><strong>虚拟麦克风端</strong><small>在游戏内选择 CABLE Output</small></div>
+            <span class="quiet-chip">已匹配</span>
+          </div>
+          <div class="form-row">
+            <div><strong>避免回声</strong><small>播放译文时暂停采集整机声音</small></div>
+            <label class="switch" aria-label="避免回声">
+              <input type="checkbox" checked><span class="switch-track"></span>
+            </label>
+          </div>
+        </div>
+        <div class="dialog-foot">
+          <button class="button button-quiet" type="button" id="settingsTest">测试整条链路</button>
+          <button class="button button-primary" type="button" data-dialog-close>完成</button>
+        </div>
+      </section>
+
+      <section class="settings-section" data-settings-panel="subtitles" hidden>
+        <p class="dialog-copy">字幕设置也可以在桌面悬浮条的齿轮中快速调整。</p>
+        <div class="form-group">
+          <div class="form-row">
+            <div><strong>字号</strong><small>自动适配长句，避免文字被截断</small></div>
+            <select class="select-field" style="width:112px" aria-label="字幕字号"><option>标准</option><option>较大</option><option>特大</option></select>
+          </div>
+          <div class="form-row">
+            <div><strong>背景不透明度</strong><small>越高越适合明亮画面</small></div>
+            <span class="quiet-chip">86%</span>
+          </div>
+          <div class="form-row">
+            <div><strong>显示双方字幕</strong><small>左右分栏显示原文与译文</small></div>
+            <label class="switch" aria-label="显示双方字幕"><input type="checkbox" checked><span class="switch-track"></span></label>
+          </div>
+        </div>
+        <div class="dialog-foot"><button class="button button-primary" type="button" data-dialog-close>完成</button></div>
+      </section>
+
+      <section class="settings-section" data-settings-panel="privacy" hidden>
+        <p class="dialog-copy">界面会直接说明每种输入去了哪里，不在后台启用额外采集。</p>
+        <div class="form-group">
+          <div class="form-row"><div><strong>语音识别与翻译</strong><small>默认在本机完成，不上传游戏音频</small></div><span class="quiet-chip">本地</span></div>
+          <div class="form-row"><div><strong>历史记录</strong><small>只保存原文和译文，不保存录音</small></div><span class="quiet-chip">仅本机</span></div>
+          <div class="form-row"><div><strong>在线翻译密钥</strong><small>使用在线服务时保存在本机设置中</small></div><span class="quiet-chip">未填写</span></div>
+        </div>
+        <div class="dialog-foot"><button class="button button-primary" type="button" data-dialog-close>完成</button></div>
+      </section>
+    </div>
+  </dialog>
+
+  <div class="toast-region" id="toastRegion" aria-live="polite" aria-atomic="true"></div>
+
+  <script>
+    (() => {
+      const $ = (selector, root = document) => root.querySelector(selector);
+      const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+      const body = document.body;
+      const pageCopy = {
+        live: ["实时翻译", "对话、声音与字幕都可以在这一页完成设置"],
+        voices: ["音色库", "试听本地音色，再把它用于我方播报"],
+        history: ["历史记录", "会按每次开始到停止保存一条本地记录"]
+      };
+      let currentView = "live";
+      let sessionState = "idle";
+      let elapsed = 0;
+      let timer = null;
+      let selectedVoice = "中文女声 1";
+      let voiceCandidate = selectedVoice;
+      let selectedDevice = "USB 麦克风";
+      let deviceCandidate = selectedDevice;
+      let capturedKey = "V";
+
+      function showToast(message) {
+        const toast = document.createElement("div");
+        toast.className = "toast";
+        toast.innerHTML = '<svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span></span>';
+        $("span", toast).textContent = message;
+        $("#toastRegion").append(toast);
+        window.setTimeout(() => toast.remove(), 2600);
+      }
+
+      function navigate(view) {
+        currentView = view;
+        $$(".view").forEach(panel => panel.classList.toggle("is-active", panel.dataset.view === view));
+        $$("[data-nav]").forEach(button => {
+          const active = button.dataset.nav === view;
+          if (button.classList.contains("nav-item") || button.closest(".mobile-tabbar")) {
+            button.setAttribute("aria-current", active ? "page" : "false");
+          }
+        });
+        $("#pageTitle").textContent = pageCopy[view][0];
+        $("#pageSubtitle").textContent = pageCopy[view][1];
+        $("#startSession").hidden = view !== "live";
+        $("#stopSession").hidden = view !== "live" || sessionState === "idle";
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+
+      $$("[data-nav]").forEach(button => button.addEventListener("click", () => navigate(button.dataset.nav)));
+
+      function renderSession() {
+        body.dataset.session = sessionState;
+        const startLabel = $("#startLabel");
+        const status = $("#sessionStatus");
+        const stop = $("#stopSession");
+        stop.hidden = currentView !== "live" || sessionState === "idle";
+
+        if (sessionState === "active") {
+          startLabel.textContent = "暂停收音";
+          status.textContent = "正在翻译";
+        } else if (sessionState === "paused") {
+          startLabel.textContent = "继续收音";
+          status.textContent = "已暂停";
+        } else {
+          startLabel.textContent = "开始翻译";
+          status.textContent = "准备开始";
+          elapsed = 0;
+          $("#sessionTime").textContent = "00:00";
+        }
+        renderVoiceDirection();
+      }
+
+      function startTimer() {
+        window.clearInterval(timer);
+        timer = window.setInterval(() => {
+          if (sessionState !== "active") return;
+          elapsed += 1;
+          const minutes = String(Math.floor(elapsed / 60)).padStart(2, "0");
+          const seconds = String(elapsed % 60).padStart(2, "0");
+          $("#sessionTime").textContent = `${minutes}:${seconds}`;
+        }, 1000);
+      }
+
+      $("#startSession").addEventListener("click", () => {
+        if (currentView !== "live") return;
+        if (sessionState === "idle") {
+          if (!$("#opponentSwitch").checked && !$("#mineSwitch").checked) {
+            showToast("请至少启用一条语音翻译链路");
+            return;
+          }
+          sessionState = "active";
+          startTimer();
+          showToast($("#mineSwitch").checked ? `翻译已开始，按住 ${capturedKey} 即可播报我方译文` : "翻译已开始");
+        } else if (sessionState === "active") {
+          sessionState = "paused";
+          showToast("收音已暂停，当前对话会保留");
+        } else {
+          sessionState = "active";
+          showToast("已继续收音");
+        }
+        renderSession();
+      });
+
+      $("#stopSession").addEventListener("click", () => {
+        sessionState = "idle";
+        window.clearInterval(timer);
+        renderSession();
+        showToast("会话已停止并保存到历史记录");
+      });
+
+      function renderVoiceDirection() {
+        const opponent = $("#opponentSwitch").checked;
+        const mine = $("#mineSwitch").checked;
+        const active = body.dataset.session === "active";
+        const paused = body.dataset.session === "paused";
+        const key = $("#pttKey").textContent;
+        $("[data-direction='both']").setAttribute("aria-pressed", String(opponent && mine));
+        $("[data-direction='opponent']").setAttribute("aria-pressed", String(opponent && !mine));
+        if (opponent && mine) {
+          $("#modeCopy").textContent = "翻译对方的声音。按住说话键，我方译文会通过虚拟麦克风播报给对方。";
+        } else if (opponent) {
+          $("#modeCopy").textContent = "翻译对方的声音。可在「我的声音」开启我方播报。";
+        } else if (mine) {
+          $("#modeCopy").textContent = "我方译文会通过虚拟麦克风播报给对方。";
+        } else {
+          $("#modeCopy").textContent = "请选择翻译方向，或打开需要的声音通道。";
+        }
+        $("#opponentDetails").classList.toggle("is-off", !opponent);
+        for (const [channel, enabled] of [["opponent", opponent], ["mine", mine]]) {
+          $(`[data-channel-row='${channel}']`).classList.toggle("is-focused", enabled);
+          $(`#${channel}Lane`).classList.toggle("is-live", enabled && active);
+          $(`#${channel}Lane`).classList.toggle("is-focus", enabled && (active || opponent !== mine));
+        }
+        $("#opponentLaneState").textContent = !opponent ? "未开启" : paused ? "已暂停" : active ? "正在收音" : "等待声音";
+        $("#mineLaneState").textContent = !mine ? "未开启" : paused ? "已暂停" : key === "未设置" ? "等待设置按键" : `按住 ${key} 说话`;
+      }
+
+      window.addEventListener("lingyi:voice-direction", renderVoiceDirection);
+      $$("[data-direction]").forEach(button => {
+        button.addEventListener("click", () => {
+          $("#opponentSwitch").checked = true;
+          $("#mineSwitch").checked = button.dataset.direction === "both";
+          renderVoiceDirection();
+        });
+      });
+
+      function updateLanguageSummary() {
+        const mine = $("#myLanguage").value;
+        const other = $("#otherLanguage").value;
+        const otherEnglish = other === "英语" ? "English" : other;
+        $("#sessionLanguagePair").textContent = `${mine} ⇄ ${otherEnglish} · 本地翻译`;
+      }
+
+      $("#myLanguage").addEventListener("change", updateLanguageSummary);
+      $("#otherLanguage").addEventListener("change", updateLanguageSummary);
+      $("#swapLanguages").addEventListener("click", () => {
+        const mine = $("#myLanguage");
+        const other = $("#otherLanguage");
+        const value = mine.value;
+        mine.value = other.value;
+        other.value = value;
+        updateLanguageSummary();
+        showToast("已交换两种语言");
+      });
+
+      $("#opponentSwitch").addEventListener("change", renderVoiceDirection);
+      $("#mineSwitch").addEventListener("change", renderVoiceDirection);
+
+      $$(".source-choice button").forEach(button => {
+        button.addEventListener("click", () => {
+          $$(".source-choice button").forEach(item => item.setAttribute("aria-pressed", String(item === button)));
+          showToast(button.dataset.source === "system" ? "将采集电脑播放的全部声音" : "将只采集你选择的应用");
+        });
+      });
+
+      $("#captureKey").addEventListener("click", () => {
+        $("#pttKey").textContent = "请按键";
+        showToast("请按下一个说话键，按 Esc 取消");
+        const onKeyDown = event => {
+          if (event.key === "Tab" || event.key === "Shift") return;
+          event.preventDefault();
+          window.removeEventListener("keydown", onKeyDown, true);
+          capturedKey = event.key === "Escape" ? capturedKey : event.key === " " ? "空格" : event.key.toUpperCase();
+          $("#pttKey").textContent = capturedKey;
+          renderSession();
+          showToast(event.key === "Escape" ? "已保留原说话按键" : `说话按键已改为 ${capturedKey}`);
+        };
+        window.addEventListener("keydown", onKeyDown, true);
+      });
+
+      $("#micTest").addEventListener("click", () => {
+        const meter = $("#micMeter");
+        const testing = meter.classList.toggle("is-testing");
+        $("#micTest").textContent = testing ? "停止" : "测试";
+        showToast(testing ? "正在监听麦克风，请说一句话" : "麦克风测试已停止");
+      });
+
+      function playVoice(button) {
+        const label = $(".voice-play", button);
+        const text = $("span:last-child", label);
+        label.classList.add("is-playing");
+        text.textContent = "播放中";
+        window.setTimeout(() => {
+          label.classList.remove("is-playing");
+          text.textContent = "试听";
+        }, 1500);
+      }
+
+      function showSubtitles(show) {
+        $("#subtitlePreview").classList.toggle("is-visible", show);
+      }
+
+      $("#previewSubtitles").addEventListener("click", () => {
+        showSubtitles(true);
+        showToast("字幕预览已显示在窗口底部");
+      });
+      $$("[data-preview]").forEach(button => button.addEventListener("click", () => {
+        showSubtitles(true);
+        showToast("正在预览桌面悬浮字幕");
+      }));
+      $("#closeSubtitlePreview").addEventListener("click", () => showSubtitles(false));
+      $("#subtitleSwitch").addEventListener("change", event => {
+        showSubtitles(event.target.checked);
+        showToast(event.target.checked ? "桌面悬浮字幕已开启" : "桌面悬浮字幕已隐藏");
+      });
+
+      $("#testVoice").addEventListener("click", () => {
+        const button = $("#testVoice");
+        const label = $("span", button);
+        button.disabled = true;
+        label.textContent = "正在播报测试句…";
+        setTimeout(() => {
+          button.disabled = false;
+          label.textContent = "测试我方播报";
+          showToast("测试声音已通过虚拟麦克风回传");
+        }, 1600);
+      });
+
+      const deviceDialog = $("#deviceDialog");
+      const settingsDialog = $("#settingsDialog");
+      $$(".dialog-close").forEach(button => button.addEventListener("click", () => button.closest("dialog").close()));
+      $$("[data-dialog-close]").forEach(button => button.addEventListener("click", () => button.closest("dialog").close()));
+
+      $("#openDevices").addEventListener("click", () => {
+        deviceCandidate = selectedDevice;
+        $$(".device-option").forEach(option => option.setAttribute("aria-pressed", String(option.dataset.device === deviceCandidate)));
+        deviceDialog.showModal();
+      });
+
+      $$(".device-option").forEach(option => option.addEventListener("click", () => {
+        deviceCandidate = option.dataset.device;
+        $$(".device-option").forEach(item => item.setAttribute("aria-pressed", String(item === option)));
+      }));
+
+      $("#useDevice").addEventListener("click", () => {
+        selectedDevice = deviceCandidate;
+        $("#sidebarMicLabel").textContent = selectedDevice.length > 11 ? selectedDevice.slice(0, 9) + "…" : selectedDevice;
+        deviceDialog.close();
+        showToast(`输入设备已切换为 ${selectedDevice}`);
+      });
+
+      $("#openSettings").addEventListener("click", () => settingsDialog.showModal());
+      $("#openAudioSettings").addEventListener("click", () => {
+        settingsDialog.showModal();
+        switchSettingsTab("audio");
+      });
+
+      function switchSettingsTab(tab) {
+        $$("[data-settings-tab]").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.settingsTab === tab)));
+        $$("[data-settings-panel]").forEach(panel => { panel.hidden = panel.dataset.settingsPanel !== tab; });
+      }
+
+      $$("[data-settings-tab]").forEach(button => button.addEventListener("click", () => switchSettingsTab(button.dataset.settingsTab)));
+      $("#settingsTest").addEventListener("click", () => showToast("链路测试完成，虚拟麦克风回传正常"));
+
+      $$(".voice-card").forEach(card => {
+        $(".voice-play", card).addEventListener("click", event => {
+          event.stopPropagation();
+          playVoice(card);
+          showToast(`正在试听 ${card.dataset.voice}`);
+        });
+        card.addEventListener("click", () => {
+          voiceCandidate = card.dataset.voice;
+          $$(".voice-card").forEach(item => item.classList.toggle("is-selected", item === card));
+          $("#currentVoiceTitle").textContent = voiceCandidate;
+          $("#currentVoiceDescription").textContent = card.dataset.description + "英语译文会自动使用对应语言音色。";
+          $("#applyVoice").disabled = voiceCandidate === selectedVoice;
+        });
+      });
+
+      $$("[data-filter]").forEach(button => {
+        button.addEventListener("click", () => {
+          const filter = button.dataset.filter;
+          $$("[data-filter]").forEach(item => item.setAttribute("aria-pressed", String(item === button)));
+          $$(".voice-card").forEach(card => card.classList.toggle("is-hidden", filter !== "all" && card.dataset.lang !== filter));
+        });
+      });
+
+      $("#previewCurrentVoice").addEventListener("click", () => {
+        showToast(`正在试听 ${voiceCandidate}`);
+      });
+
+      $("#applyVoice").addEventListener("click", () => {
+        selectedVoice = voiceCandidate;
+        $("#selectedVoiceSummary").textContent = `${selectedVoice} · Kokoro`;
+        $("#applyVoice").disabled = true;
+        showToast(`已将 ${selectedVoice} 用于我方播报`);
+      });
+
+      const historyData = [
+        {
+          eyebrow: "今晚 · 排位赛",
+          meta: "20:42 · 24 条翻译 · 中文 ⇄ English",
+          lines: [
+            ["", "对方 · 20:42", "我在桥上标记了一个敌人。有人能看一下右边吗？"],
+            ["mine", "我方 · 播报译文", "I’ll take the right side. Head to B first, and I’ll flank behind them."],
+            ["", "对方 · 20:43", "收到，我来守左边。"],
+            ["mine", "我方 · 播报译文", "Copy that. I’ll hold the left lane."]
+          ]
+        },
+        {
+          eyebrow: "昨天 · 合作任务",
+          meta: "22:16 · 17 条翻译 · 中文 ⇄ English",
+          lines: [
+            ["mine", "我方 · 播报译文", "Wait before going in. Let’s move together when the shield is ready."],
+            ["", "对方 · 22:16", "Good idea. I’ll charge it now."],
+            ["mine", "我方 · 播报译文", "I’ll cover the doorway while you do that."]
+          ]
+        },
+        {
+          eyebrow: "12 月 15 日",
+          meta: "19:08 · 9 条翻译 · 中文 ⇄ English",
+          lines: [
+            ["", "对方 · 19:08", "Could you repeat that? I missed the callout."],
+            ["mine", "我方 · 播报译文", "Two enemies behind the truck. One is moving toward the left."]
+          ]
+        }
+      ];
+
+      function renderHistory(index) {
+        const item = historyData[index];
+        $("#historyEyebrow").textContent = item.eyebrow;
+        $("#historyMeta").textContent = item.meta;
+        $("#historyTranscript").innerHTML = item.lines.map(([type, label, text]) =>
+          `<div class="history-line ${type}"><small>${label}</small><p>${text}</p></div>`
+        ).join("");
+      }
+
+      $$(".history-card").forEach(card => card.addEventListener("click", () => {
+        $$(".history-card").forEach(item => item.classList.toggle("is-selected", item === card));
+        renderHistory(Number(card.dataset.history));
+      }));
+
+      document.addEventListener("keydown", event => {
+        if (event.key === "Escape") showSubtitles(false);
+      });
+
+      renderSession();
+      updateLanguageSummary();
+    })();
+  </script>
+  <script src="desktop-bridge.js"></script>
+</body>
+</html>
