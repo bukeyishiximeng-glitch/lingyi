@@ -17,6 +17,7 @@
 运行：
 
 ```powershell
+cd D:\Codex\game-voice-translator
 .\.venv\Scripts\python.exe -m app.main release-check
 ```
 

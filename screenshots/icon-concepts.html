@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>聆译 · 应用图标方案</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      color: #1d1d1f;
+      background: #f5f5f7;
+      font: 15px/1.5 "Microsoft YaHei UI", "PingFang SC", sans-serif;
+    }
+    main { max-width: 1080px; margin: auto; padding: 50px 48px 48px; }
+    header { margin-bottom: 26px; }
+    h1 { margin: 0 0 6px; font-size: 34px; line-height: 1.26; letter-spacing: -1.2px; }
+    header p, article p { margin: 0; color: #64646a; }
+    .cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+    article {
+      overflow: hidden;
+      border: 1px solid #e6e6ea;
+      border-radius: 22px;
+      background: white;
+      box-shadow: 0 3px 10px #25253e05;
+    }
+    .art { display: grid; min-height: 208px; place-items: center; }
+    .art svg { display: block; width: 128px; height: 128px; }
+    .identity { min-height: 88px; padding: 0 22px 18px; }
+    h2 { display: flex; align-items: baseline; gap: 9px; margin: 0 0 4px; font-size: 18px; }
+    h2 span { color: #0066cb; font: 700 13px/1 "Segoe UI", sans-serif; }
+    article p { font-size: 13px; }
+    .taskbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 12px 20px;
+      background: #f5f6f9;
+      border-top: 1px solid #eaeaf0;
+    }
+    .taskbar > span { color: #64646a; font-size: 12px; }
+    .sizes { display: flex; align-items: center; gap: 13px; }
+    .sizes svg { display: block; }
+    @media (max-width: 770px) {
+      main { padding: 28px 20px; }
+      .cards { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="voice-blue" x1="0" y1="0" x2=".86" y2="1">
+        <stop stop-color="#268cff"/>
+        <stop offset="1" stop-color="#005bc9"/>
+      </linearGradient>
+      <linearGradient id="bubble-blue" x1="0" y1="0" x2=".8" y2="1">
+        <stop stop-color="#126fe9"/>
+        <stop offset="1" stop-color="#004498"/>
+      </linearGradient>
+      <linearGradient id="caption-white" x1="0" y1="0" x2="1" y2="1">
+        <stop stop-color="#f6fbff"/>
+        <stop offset="1" stop-color="#d5e9ff"/>
+      </linearGradient>
+      <symbol id="waveform" viewBox="0 0 128 128">
+        <rect width="128" height="128" rx="30" fill="url(#voice-blue)"/>
+        <path d="M31 58v12m16-23v34m17-47v60m17-47v34m16-23v12"
+              fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round"/>
+      </symbol>
+      <symbol id="bubbles" viewBox="0 0 128 128">
+        <rect width="128" height="128" rx="30" fill="url(#bubble-blue)"/>
+        <path d="M69 53h22a13 13 0 0 1 13 13v29a2 2 0 0 1-3 2l-11-8H69a15 15 0 0 1-15-15v-6a15 15 0 0 1 15-15Z"
+              fill="#a5d1ff"/>
+        <path d="M40 31h25a17 17 0 0 1 17 17v6a17 17 0 0 1-17 17H41l-14 11a2 2 0 0 1-3-2V48a17 17 0 0 1 16-17Z"
+              fill="#fff"/>
+        <path d="M42 51h20" stroke="#126fe9" stroke-width="6" stroke-linecap="round"/>
+      </symbol>
+      <symbol id="captions" viewBox="0 0 128 128">
+        <rect width="128" height="128" rx="30" fill="url(#caption-white)"/>
+        <rect x="1" y="1" width="126" height="126" rx="29" fill="none" stroke="#c8dff7" stroke-width="2"/>
+        <path d="M26 59v10m12-21v32m12-25v18" stroke="#0067d5" stroke-linecap="round" stroke-width="7"/>
+        <path d="M66 54h36M66 74h26" stroke="#0067d5" stroke-linecap="round" stroke-width="8"/>
+      </symbol>
+    </defs>
+  </svg>
+  <main>
+    <header>
+      <h1>聆译应用图标</h1>
+      <p>三版候选 · 对比大图与任务栏尺寸</p>
+    </header>
+    <section class="cards" aria-label="应用图标候选">
+      <article>
+        <div class="art"><svg aria-hidden="true"><use href="#waveform"/></svg></div>
+        <div class="identity">
+          <h2><span>A</span>声波</h2>
+          <p>延续现有首页的品牌标识。</p>
+        </div>
+        <div class="taskbar">
+          <span>16 / 24 / 32 像素</span>
+          <div class="sizes" aria-hidden="true">
+            <svg width="16" height="16"><use href="#waveform"/></svg>
+            <svg width="24" height="24"><use href="#waveform"/></svg>
+            <svg width="32" height="32"><use href="#waveform"/></svg>
+          </div>
+        </div>
+      </article>
+      <article>
+        <div class="art"><svg aria-hidden="true"><use href="#bubbles"/></svg></div>
+        <div class="identity">
+          <h2><span>B</span>双向对话</h2>
+          <p>两枚对话气泡呼应双向翻译。</p>
+        </div>
+        <div class="taskbar">
+          <span>16 / 24 / 32 像素</span>
+          <div class="sizes" aria-hidden="true">
+            <svg width="16" height="16"><use href="#bubbles"/></svg>
+            <svg width="24" height="24"><use href="#bubbles"/></svg>
+            <svg width="32" height="32"><use href="#bubbles"/></svg>
+          </div>
+        </div>
+      </article>
+      <article>
+        <div class="art"><svg aria-hidden="true"><use href="#captions"/></svg></div>
+        <div class="identity">
+          <h2><span>C</span>声音转字幕</h2>
+          <p>左侧是声波，右侧是译文字幕。</p>
+        </div>
+        <div class="taskbar">
+          <span>16 / 24 / 32 像素</span>
+          <div class="sizes" aria-hidden="true">
+            <svg width="16" height="16"><use href="#captions"/></svg>
+            <svg width="24" height="24"><use href="#captions"/></svg>
+            <svg width="32" height="32"><use href="#captions"/></svg>
+          </div>
+        </div>
+      </article>
+    </section>
+  </main>
+</body>
+</html>

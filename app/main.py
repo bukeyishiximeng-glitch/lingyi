@@ -54,7 +54,7 @@ def build_parser() -> argparse.ArgumentParser:
     record_source.add_argument("--sample-rate", type=int, default=16000)
 
     demo = commands.add_parser("demo", help="端到端演示：音频 -> 识别 -> 翻译 -> 字幕")
-    demo.add_argument("input", type=Path, nargs="?", help="要识别并翻译的音频文件")
+    demo.add_argument("input", type=Path, nargs="?", default=PROJECT_ROOT / "tests" / "fixtures" / "jfk.wav")
     demo.add_argument("--capture", choices=(SYSTEM_KIND, APPLICATION_KIND), help="实时采集；省略则使用 input 文件")
     demo.add_argument("--pid", type=int)
     demo.add_argument("--name")
@@ -320,8 +320,6 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "record-source":
             return run_record_source(args)
         if args.command == "demo":
-            if args.input is None and not args.capture:
-                parser.error("演示模式需要提供音频文件，或使用 --capture 实时采集")
             return run_demo(args)
         if args.command == "live":
             return run_live(args)

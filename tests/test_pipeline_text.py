@@ -8,7 +8,7 @@ from pipeline.mt import _split_sentences, translate_text
 class PipelineTextTests(unittest.TestCase):
     def test_empty_translation_is_not_sent_to_backend(self) -> None:
         self.assertEqual(
-            translate_text("  ", "en", "zh", Path("models/argos")),
+            translate_text("  ", "en", "zh", Path("D:/Codex/game-voice-translator/models/argos")),
             "",
         )
 

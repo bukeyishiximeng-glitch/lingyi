@@ -1,0 +1,18 @@
+{
+  "background": "#1c1c1e",
+  "opacity": 1.0,
+  "font_color": "#ffffff",
+  "font_opacity": 1.0,
+  "font_family": "Microsoft YaHei UI",
+  "font_size": 13,
+  "font_weight": "normal",
+  "position": "custom",
+  "width": 820,
+  "height": 143,
+  "bottom_margin": 80,
+  "custom_x": 539,
+  "custom_y": 593,
+  "opponent_translation_only": true,
+  "display_mode": "both",
+  "live_output": false
+}

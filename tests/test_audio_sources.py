@@ -11,7 +11,7 @@ class AudioSourceTests(unittest.TestCase):
         self.assertIn("全部声音", row)
 
     def test_format_application_source(self) -> None:
-        source = AudioSource(APPLICATION_KIND, "游戏.exe", 1234, r"C:\Games\ExampleGame\game.exe", True)
+        source = AudioSource(APPLICATION_KIND, "游戏.exe", 1234, r"E:\game\game.exe", True)
         row = format_source(source)
         self.assertIn("软件", row)
         self.assertIn("pid=  1234", row)

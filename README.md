@@ -1,25 +1,5 @@
 # 聆译 · 游戏内实时语音翻译
 
-聆译是面向 Windows 10/11 的游戏与语音聊天翻译工具。0.6.3 版支持中英双向离线翻译、悬浮字幕和 Kokoro 本地语音播报。
-
-- **听懂对方**：采集整机或指定应用的声音，实时显示原文和译文，可选语音播报。
-- **让对方听懂你**：在「我的声音」开启我方播报，按住说话键录入语音，通过虚拟麦克风将译文送到游戏或语音软件。
-- **下载便携版**：在仓库的 Releases 页面下载 `LingYi-0.6.3-win64.zip`，解压整个文件夹后运行 `LingYi.exe`。我方播报需要虚拟音频设备，可在「设置 → 声音」按需安装 VB-CABLE。
-
-便携版的详细步骤见[使用说明](docs/package-readme.md)，依赖和第三方组件见[第三方声明](THIRD_PARTY_NOTICES.md)。
-
-### 界面预览
-
-![主界面](docs/images/home.png)
-
-![悬浮字幕](docs/images/overlay.png)
-
-![音色库](docs/images/voices.png)
-
-截图使用示例数据。声音设置和完整项目架构分别见 `docs/images/settings.png` 与 `docs/images/architecture.png`。
-
-## 功能与实现
-
 “聆译”（聆听 + 翻译）是 Windows 10/11 的离线/在线可选桌面语音翻译工具。当前已实现开发大纲的阶段 0、阶段 1、阶段 2 实时字幕、阶段 3 翻译语音播放、阶段 4 基于现有虚拟音频设备的反向语音翻译，并已进入阶段 5 发布与驱动评估：
 
 - 枚举输入、输出和 WASAPI loopback 设备
@@ -52,11 +32,12 @@
 
 - Windows 11 已验证；Windows 10/11 是目标平台
 - Python 3.14 64 位
-- 虚拟环境、录音和本地模型存放在项目目录下
+- 所有本项目环境、缓存、录音和未来模型路径均位于 `D:\Codex`
 
-在项目根目录安装依赖（包括 ASR 和翻译运行库）：
+安装依赖（包括 ASR 和翻译运行库）：
 
 ```powershell
+cd D:\Codex\game-voice-translator
 .\scripts\setup.ps1
 ```
 
@@ -92,7 +73,7 @@
 .\.venv\Scripts\python.exe -m app.main record --source microphone
 ```
 
-也可以通过 `--device-index` 选择 `list-devices` 输出的设备，并通过 `--duration` 和 `--output` 调整测试参数。录音是用户主动执行的本地测试，默认不上传音频；录音文件会写入项目的 `recordings` 目录。
+也可以通过 `--device-index` 选择 `list-devices` 输出的设备，并通过 `--duration` 和 `--output` 调整测试参数。录音是用户主动执行的本地测试，默认不上传音频；录音文件会写入 `D:\Codex\game-voice-translator\recordings`。
 
 播放测试录音：
 
@@ -124,11 +105,11 @@
 
 ## 阶段 1 使用
 
-将自己的英文测试音频放在项目根目录，命名为 `sample.wav`，然后识别并翻译：
+识别并翻译固定英文 WAV：
 
 ```powershell
 .\.venv\Scripts\python.exe -m app.main transcribe `
-  .\sample.wav `
+  .\tests\fixtures\jfk.wav `
   --source-language en `
   --target-language zh
 ```
@@ -138,10 +119,10 @@
 一条命令跑通「音频 → 识别 → 翻译 → 置顶半透明字幕窗」：
 
 ```powershell
-.\.venv\Scripts\python.exe -m app.main demo .\sample.wav
+.\.venv\Scripts\python.exe -m app.main demo
 ```
 
-传入一段英文 WAV（例如 `sample.wav`），识别后翻译成中文并弹出字幕窗（8 秒后自动关闭）。不想弹窗可加 `--no-window`。也可以实时采集系统声音或某个软件再翻译：
+默认使用内置英文样例，识别后翻译成中文并弹出字幕窗（8 秒后自动关闭）。不想弹窗可加 `--no-window`。也可以实时采集系统声音或某个软件再翻译：
 
 ```powershell
 .\.venv\Scripts\python.exe -m app.main demo --capture system --duration 6 --target-language zh
@@ -158,14 +139,14 @@
 ```powershell
 $env:BAIDU_TRANSLATE_API_KEY = '你的百度API Key'
 $env:BAIDU_TRANSLATE_SECRET_KEY = '你的百度Secret Key'
-.\.venv\Scripts\python.exe -m app.main transcribe .\sample.wav --source-language en --target-language zh --translator baidu --fallback-offline
+.\.venv\Scripts\python.exe -m app.main transcribe .\tests\fixtures\jfk.wav --source-language en --target-language zh --translator baidu --fallback-offline
 ```
 
 火山引擎使用新版 API Key：
 
 ```powershell
 $env:VOLC_TRANSLATE_API_KEY = '你的火山API Key'
-.\.venv\Scripts\python.exe -m app.main transcribe .\sample.wav --source-language en --target-language zh --translator volc --fallback-offline
+.\.venv\Scripts\python.exe -m app.main transcribe .\tests\fixtures\jfk.wav --source-language en --target-language zh --translator volc --fallback-offline
 ```
 
 `--fallback-offline` 表示线上服务失败时回退到本地 Argos；不加该选项时，线上失败会直接报告错误。真实密钥不应写入代码或提交 GitHub。
@@ -178,7 +159,7 @@ $env:VOLC_TRANSLATE_API_KEY = '你的火山API Key'
 2. 火山引擎：在火山引擎控制台进入“语音技术”并创建机器翻译 / 语音翻译应用，获取 API Key；在设置中选择“火山引擎（在线）”，填写 API Key 并保存。
 3. 密钥只保存到项目目录 `config/app_settings.json`，该文件已加入 `.gitignore`，不会提交到 GitHub。
 
-当前默认使用 `small` 模型并自动尝试 CUDA `float16`，不可用时回退 CPU INT8。模型保存在项目的 `models` 目录。`small` 相比 `base` 中文识别更稳定。识别时不注入固定提示词，避免提示内容出现在字幕中。
+当前默认使用 `small` 模型并自动尝试 CUDA `float16`，不可用时回退 CPU INT8；模型约束在 `D:\Codex\game-voice-translator\models`。`small` 相比 `base` 中文识别更稳定；不注入固定提示词，避免提示内容出现在字幕中。
 
 ## 阶段 2 使用
 
@@ -210,7 +191,7 @@ $env:VOLC_TRANSLATE_API_KEY = '你的火山API Key'
 用 WAV 按实时节奏模拟输入（测试用）：
 
 ```powershell
-.\.venv\Scripts\python.exe -m app.main live --input .\sample.wav --source-language en --target-language zh
+.\.venv\Scripts\python.exe -m app.main live --input .\tests\fixtures\jfk.wav --source-language en --target-language zh
 ```
 
 队列有界（默认容量 2），消费跟不上时丢弃最旧片段并统计；关闭/停止后会释放音频设备。
@@ -269,9 +250,12 @@ Kokoro 模型与 sherpa-onnx 运行时均为 Apache-2.0，适合后续商用；�
 
 当前机器实测：轻量 Argos 首次冷启动翻译约 0.27 秒（原来约 5.9 秒），后续每句约 0.03 秒；`small` Whisper GPU 每句约 0.15–0.35 秒，相比 `base` 简体中文结果更稳定。`medium` 在 6GB 显存上也能运行，但耗时约 0.3–0.6 秒/句且本次测试没有更准确，因此没有设为默认。实际延迟仍受音频长度、GPU、CPU 和网络 API 状态影响。
 
-如果本机有 NVIDIA GPU，可在项目虚拟环境内安装 CUDA 12 运行库以启用 GPU Whisper：
+如果本机有 NVIDIA GPU，可以安装项目 `D:\codex` 虚拟环境内的 CUDA 12 运行库以启用 GPU Whisper：
 
 ```powershell
+$env:PIP_CACHE_DIR = 'D:\Codex\pip-cache'
+$env:TEMP = 'D:\Codex\temp'
+$env:TMP = 'D:\Codex\temp'
 .\.venv\Scripts\python.exe -m pip install -r requirements-gpu.txt
 ```
 
@@ -289,7 +273,7 @@ Kokoro 模型与 sherpa-onnx 运行时均为 Apache-2.0，适合后续商用；�
 - “试听当前音色”按钮使用混合中英文试听句，播放到“语音播报输出设备”，不会写入虚拟麦克风；再次点击试听会停止上一段试听。
 - 音色库左侧的“音色包与导入”可下载免费的 Apache-2.0 扩展音色包，也可以导入本地 Kokoro 兼容 ZIP。
 
-切换后从下一句译文开始生效。所有 Kokoro 音色都在本地运行。
+切换后从下一句译文开始生效。所有 Kokoro 音色都在 `D:\codex` 本地运行，不把译文发送到在线 TTS。
 
 内置音色库当前提供：
 
@@ -315,7 +299,7 @@ Kokoro 模型与 sherpa-onnx 运行时均为 Apache-2.0，适合后续商用；�
 
 ## Windows 便携版打包
 
-发布构建依赖只记录在 `requirements-build.txt`，安装到项目虚拟环境后运行：
+发布构建依赖只记录在 `requirements-build.txt`，安装到项目 D 盘虚拟环境后运行：
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install -r requirements-build.txt
@@ -334,7 +318,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\build_release.ps1
 .\.venv\Scripts\python.exe -m app.main release-check
 ```
 
-检查会列出 Windows 版本、Python 架构、核心依赖、所在磁盘可用空间、离线模型、
+检查会列出 Windows 版本、Python 架构、核心依赖、D 盘可用空间、离线模型、
 GPU/CUDA、音频设备、虚拟音频端点、代码签名工具和打包工具。当前本机已验证
 本机已有虚拟音频端点可识别；签名证书、微软签名账号、正式驱动和安装包仍
 待具备后完成。完整验收项见 `docs/release-readiness.md`。
