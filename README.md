@@ -127,14 +127,13 @@ $env:VOLC_TTS_API_KEY = "你的火山引擎 TTS Key（未填则复用上方火�
 
 ## 系统架构
 
-![架构图](docs/images/architecture.png)
-
-```text
-音频采集 (WASAPI Loopback / Process Loopback / 麦克风)
-  → 向量化高通降噪 + 自适应底噪 VAD 切句
-  → faster-whisper ASR (CUDA float16 / CPU INT8) + 静音幻觉过滤
-  → 翻译引擎 (Argos CTranslate2 直连/中转 | 百度 | 火山) + 短句 LRU 缓存
-  → 悬浮字幕 (WebView2 点击穿透) + 语音播报 (火山 TTS v3 / Kokoro / Supertonic 3 / SAPI)
+```mermaid
+flowchart LR
+  A["音频采集<br/>WASAPI Loopback / 进程 / 麦克风"] --> B["降噪与 VAD<br/>向量化高通 · 自适应底噪"]
+  B --> C["语音识别<br/>faster-whisper · 幻觉过滤"]
+  C --> D["翻译引擎<br/>Argos 直连/中转 · 百度 · 火山"]
+  D --> E["悬浮字幕<br/>WebView2 点击穿透"]
+  D --> F["语音播报<br/>火山 TTS v3 · Kokoro · Supertonic 3"]
 ```
 
 ---
