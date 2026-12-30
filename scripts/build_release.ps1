@@ -28,14 +28,14 @@ if (-not (Test-Path -LiteralPath $python)) {
 
 Push-Location $projectRoot
 try {
-    & $python -X utf8 -c @'
+    @'
 from pathlib import Path
 from app.release_check import check_licenses
 
 licenses = check_licenses(Path.cwd())
 print(licenses.name, licenses.detail)
 raise SystemExit(int(licenses.status == "error"))
-'@
+'@ | & $python -X utf8 -
     if ($LASTEXITCODE -ne 0) {
         throw "发布许可证预检未通过"
     }
