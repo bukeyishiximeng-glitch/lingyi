@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import os
 import queue
+import re
 import sys
 import threading
 import time
+import unicodedata
 from collections import deque
 from dataclasses import dataclass
 from pathlib import Path
@@ -14,7 +16,7 @@ from typing import Any, Callable, Iterable
 
 import numpy as np
 
-from audio.noise import reduce_microphone_noise
+from audio.noise import MicrophoneNoiseReducer
 from audio.microphone import (
     open_microphone_stream,
     resample_to_mono,
@@ -26,6 +28,137 @@ SAMPLE_RATE = 16000
 AUDIO_BLOCK_FRAMES = 480  # 30 ms at 16 kHz, keeps VAD reaction quick.
 _CUDA_DLL_HANDLES: list[Any] = []
 _CUDA_DLL_PATHS: set[str] = set()
+
+_BRACKETED_TAG_RE = re.compile(
+    r"^(?:\[([^\]]+)\]|\(([^\)]+)\)|【([^】]+)】|（([^）]+)）)$"
+)
+_BRACKETED_HALLUCINATION_TAGS = frozenset(
+    {
+        "blank_audio",
+        "blank audio",
+        "silence",
+        "music",
+        "applause",
+        "laughter",
+        "noise",
+        "inaudible",
+        "静音",
+        "音乐",
+        "空白音频",
+        "掌声",
+        "笑声",
+    }
+)
+_HALLUCINATION_PHRASES = frozenset(
+    {
+        "thank you for watching",
+        "thanks for watching",
+        "thank you very much for watching",
+        "thank you so much for watching",
+        "thank you for watching this video",
+        "thanks for watching this video",
+        "please subscribe",
+        "like and subscribe",
+        "please like and subscribe",
+        "don't forget to subscribe",
+        "subscribe",
+        "subscribe to my channel",
+        "subtitles by",
+        "amara.org",
+        "blank audio",
+        "blank_audio",
+        "请不吝点赞",
+        "请不吝点赞 订阅 转发 打赏支持明镜与点点栏目",
+        "请不吝点赞订阅转发打赏支持明镜与点点栏目",
+        "谢谢观看",
+        "感谢观看",
+        "谢谢收看",
+        "感谢收看",
+        "谢谢大家观看",
+        "感谢大家的观看",
+        "ご視聴ありがとうございました",
+        "ご視聴ありがとうございます",
+        "チャンネル登録お願いします",
+        "시청해 주셔서 감사합니다",
+    }
+)
+_HALLUCINATION_PREFIXES = (
+    "字幕由",
+    "subtitles by ",
+    "captions by ",
+    "transcribed by ",
+    "请不吝点赞",
+)
+
+
+def _strip_outer_non_alnum(text: str) -> str:
+    start = 0
+    end = len(text)
+    while start < end and unicodedata.category(text[start])[0] not in ("L", "N"):
+        start += 1
+    while end > start and unicodedata.category(text[end - 1])[0] not in ("L", "N"):
+        end -= 1
+    return text[start:end]
+
+
+def _is_single_hallucination(clause: str) -> bool:
+    stripped = clause.strip()
+    if not stripped:
+        return True
+    trimmed_tag = stripped.strip(" \t\r\n.,!?;:。，！？；：…")
+    tag_match = _BRACKETED_TAG_RE.match(trimmed_tag)
+    if tag_match:
+        inner = next((g for g in tag_match.groups() if g is not None), "")
+        inner_norm = re.sub(r"\s+", " ", inner.strip().lower())
+        if inner_norm in _BRACKETED_HALLUCINATION_TAGS:
+            return True
+    if not any(unicodedata.category(ch)[0] in ("L", "N") for ch in stripped):
+        return True
+    normalized = re.sub(r"\s+", " ", _strip_outer_non_alnum(stripped).lower())
+    if not normalized:
+        return True
+    if normalized in _HALLUCINATION_PHRASES:
+        return True
+    if normalized.startswith(_HALLUCINATION_PREFIXES):
+        return True
+    if "amara.org" in normalized:
+        return True
+    return False
+
+
+def _is_hallucination_text(text: str) -> bool:
+    if not text or not text.strip():
+        return True
+    if _is_single_hallucination(text):
+        return True
+    clauses = [c.strip() for c in re.split(r"[.!?。！？]+", text) if c and c.strip()]
+    if len(clauses) > 1 and all(_is_single_hallucination(c) for c in clauses):
+        return True
+    return False
+
+
+def _filter_whisper_segments(segments: Iterable[Any]) -> list[Any]:
+    kept: list[Any] = []
+    for seg in segments:
+        raw_text = getattr(seg, "text", None)
+        if not raw_text or not str(raw_text).strip():
+            continue
+        no_speech_prob = getattr(seg, "no_speech_prob", None)
+        avg_logprob = getattr(seg, "avg_logprob", None)
+        if (
+            no_speech_prob is not None
+            and avg_logprob is not None
+            and float(no_speech_prob) >= 0.75
+            and float(avg_logprob) < -1.0
+        ):
+            continue
+        compression_ratio = getattr(seg, "compression_ratio", None)
+        if compression_ratio is not None and float(compression_ratio) > 2.4:
+            continue
+        if _is_hallucination_text(str(raw_text)):
+            continue
+        kept.append(seg)
+    return kept
 
 
 @dataclass(frozen=True)
@@ -50,6 +183,10 @@ class SpeechSegmenter:
         silence_ms: int = 400,
         max_segment_ms: int = 8000,
         pre_roll_ms: int = 180,
+        adaptive_noise: bool = True,
+        noise_floor_multiplier: float = 3.0,
+        noise_floor_alpha: float = 0.05,
+        max_rms_threshold: float = 0.08,
     ):
         self.sample_rate = sample_rate
         self.frame_samples = max(1, int(sample_rate * frame_ms / 1000))
@@ -60,7 +197,25 @@ class SpeechSegmenter:
         self.silence_frames_limit = max(1, int(silence_ms / frame_ms))
         self.max_segment_frames = max(1, int(max_segment_ms / frame_ms))
         self.pre_roll_frames = max(0, int(pre_roll_ms / frame_ms))
+        self.adaptive_noise = adaptive_noise
+        self.noise_floor_multiplier = noise_floor_multiplier
+        self.noise_floor_alpha = noise_floor_alpha
+        self.max_rms_threshold = max_rms_threshold
         self.reset()
+
+    @property
+    def effective_threshold(self) -> float:
+        if self.adaptive_noise and self._noise_floor > 0.0:
+            return float(
+                max(
+                    self.rms_threshold,
+                    min(
+                        self.max_rms_threshold,
+                        self._noise_floor * self.noise_floor_multiplier,
+                    ),
+                )
+            )
+        return float(self.rms_threshold)
 
     def reset(self) -> None:
         self._leftover = b""
@@ -69,6 +224,7 @@ class SpeechSegmenter:
         self._speech_frames = 0
         self._silence_frames = 0
         self._in_speech = False
+        self._noise_floor = 0.0
 
     def feed(self, pcm: bytes) -> list[bytes]:
         """Consume float32 mono PCM bytes and return any completed segments."""
@@ -83,7 +239,8 @@ class SpeechSegmenter:
             frame = buf[offset : offset + self.frame_bytes]
             samples = np.frombuffer(frame, dtype=np.float32)
             rms = float(np.sqrt(np.mean(samples * samples))) if samples.size else 0.0
-            speech = rms >= self.rms_threshold
+            threshold = self.effective_threshold
+            speech = rms >= threshold
             if not self._in_speech:
                 if speech:
                     self._in_speech = True
@@ -93,6 +250,11 @@ class SpeechSegmenter:
                     self._silence_frames = 0
                 else:
                     self._preroll.append(frame)
+                    if self.adaptive_noise:
+                        alpha = self.noise_floor_alpha
+                        self._noise_floor = (
+                            alpha * rms + (1.0 - alpha) * self._noise_floor
+                        )
             else:
                 self._frames.append(frame)
                 if speech:
@@ -276,6 +438,7 @@ class RealtimeEngine:
         self.sample_rate = sample_rate
         self.queue = BoundedSegmentQueue(max_queue)
         self.segmenter = segmenter or SpeechSegmenter(sample_rate=sample_rate)
+        self._noise_reducer = MicrophoneNoiseReducer(sample_rate=sample_rate)
         self.on_subtitle = on_subtitle
         self.on_original = on_original
         self.on_level = on_level
@@ -322,11 +485,14 @@ class RealtimeEngine:
             audio,
             **transcription_options,
         )
+        valid_segments = _filter_whisper_segments(segments)
         text = " ".join(
-            part.text.strip() for part in segments if part.text and part.text.strip()
+            part.text.strip()
+            for part in valid_segments
+            if getattr(part, "text", None) and part.text.strip()
         ).strip()
         asr_seconds = time.perf_counter() - started
-        if not text:
+        if not text or _is_hallucination_text(text):
             return None
         if self.on_original is not None:
             self.on_original(text)
@@ -376,6 +542,7 @@ class RealtimeEngine:
             self._paused.clear()
         self._flush_requested.clear()
         self.segmenter.reset()
+        self._noise_reducer.reset()
         with self._results_lock:
             self._results.clear()
         self._session_start = time.perf_counter()
@@ -430,6 +597,7 @@ class RealtimeEngine:
                         self.should_pause is not None and self.should_pause()
                     ):
                         self.segmenter.reset()
+                        self._noise_reducer.reset()
                         continue
                     for block in outcome.blocks:
                         data = block.to_bytes()
@@ -450,6 +618,7 @@ class RealtimeEngine:
                     self.should_pause is not None and self.should_pause()
                 ):
                     self.segmenter.reset()
+                    self._noise_reducer.reset()
                     continue
                 self._feed(chunk)
         finally:
@@ -477,6 +646,7 @@ class RealtimeEngine:
                 self._flush_requested_segment()
                 if self._paused.is_set():
                     self.segmenter.reset()
+                    self._noise_reducer.reset()
                     continue
                 samples = resample_to_mono(
                     data,
@@ -486,7 +656,7 @@ class RealtimeEngine:
                 )
                 if samples.size == 0:
                     continue
-                samples = reduce_microphone_noise(samples, self.sample_rate)
+                samples = self._noise_reducer.process(samples)
                 level = signal_level(samples)
                 if self.on_level is not None:
                     self.on_level(level)

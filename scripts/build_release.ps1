@@ -1,8 +1,9 @@
-param(
+﻿param(
     [ValidatePattern('^[A-Za-z0-9_-]+$')]
     [string]$Name = "LingYi",
     [ValidatePattern('^\d+\.\d+\.\d+$')]
     [string]$Version = "0.6.9",
+    [switch]$Lite,
     [switch]$LocalTest
 )
 
@@ -13,10 +14,12 @@ $distRoot = Join-Path $projectRoot "dist"
 if ($LocalTest) {
     $distRoot = Join-Path $projectRoot "build\local-release"
 }
-$releaseRoot = Join-Path $distRoot "$Name-$Version-win64"
-$buildRoot = Join-Path $projectRoot "build\pyinstaller-$Name-$Version"
+$edition = if ($Lite) { "lite" } else { "full" }
+$editionSuffix = if ($Lite) { "-lite" } else { "" }
+$releaseRoot = Join-Path $distRoot "$Name-$Version-win64$editionSuffix"
+$buildRoot = Join-Path $projectRoot "build\pyinstaller-$Name-$Version$editionSuffix"
 $outputDir = Join-Path $releaseRoot $Name
-$zipPath = Join-Path $distRoot "$Name-$Version-win64.zip"
+$zipPath = Join-Path $distRoot "$Name-$Version-win64$editionSuffix.zip"
 $iconPath = Join-Path $projectRoot "web-demo\lingyi.ico"
 
 if (-not (Test-Path -LiteralPath $python)) {
@@ -65,20 +68,24 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 $addData = @(
-    @("models\whisper\models--Systran--faster-whisper-small", "models\whisper\models--Systran--faster-whisper-small"),
-    @("models\kokoro-v1_1", "models\kokoro-v1_1"),
     @("pipeline\kokoro-game-lexicon.txt", "pipeline"),
     @("scripts\apply_update.ps1", "scripts"),
     @("scripts\sapi_tts_worker.ps1", "scripts"),
     @("virtual_audio\VBCABLE_Driver_Pack46.zip", "virtual_audio")
 )
 
-foreach ($package in @("translate-en_zh-1_9", "translate-zh_en-1_9")) {
-    $packageDir = "models\argos\argos-packages\$package"
-    foreach ($file in @("README.md", "metadata.json", "sentencepiece.model")) {
-        $addData += ,@("$packageDir\$file", $packageDir)
+if (-not $Lite) {
+    $addData += @(
+        @("models\whisper\models--Systran--faster-whisper-small", "models\whisper\models--Systran--faster-whisper-small"),
+        @("models\kokoro-v1_1", "models\kokoro-v1_1")
+    )
+    foreach ($package in @("translate-en_zh-1_9", "translate-zh_en-1_9")) {
+        $packageDir = "models\argos\argos-packages\$package"
+        foreach ($file in @("README.md", "metadata.json", "sentencepiece.model")) {
+            $addData += ,@("$packageDir\$file", $packageDir)
+        }
+        $addData += ,@("$packageDir\model", "$packageDir\model")
     }
-    $addData += ,@("$packageDir\model", "$packageDir\model")
 }
 
 $args = @(
@@ -165,6 +172,7 @@ if ($multimediaFiles) {
 Copy-Item -LiteralPath (Join-Path $projectRoot "THIRD_PARTY_NOTICES.md") -Destination (Join-Path $outputDir "THIRD_PARTY_NOTICES.md") -Force
 Copy-Item -LiteralPath (Join-Path $projectRoot "docs\package-readme.md") -Destination (Join-Path $outputDir "使用说明.md") -Force
 $Version | Set-Content -LiteralPath (Join-Path $outputDir "_internal\release-version.txt") -Encoding ASCII
+$edition | Set-Content -LiteralPath (Join-Path $outputDir "_internal\release-edition.txt") -Encoding ASCII
 & $python (Join-Path $projectRoot "app\release_licenses.py") (Join-Path $projectRoot "THIRD_PARTY_NOTICES.md") (Join-Path $outputDir "third-party-licenses")
 if ($LASTEXITCODE -ne 0) {
     throw "第三方许可证文件不完整"

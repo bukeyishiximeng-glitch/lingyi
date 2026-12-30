@@ -17,6 +17,10 @@ DEFAULT_APP_SETTINGS: dict[str, Any] = {
     "baidu_api_key": "",
     "baidu_secret_key": "",
     "volc_api_key": "",
+    "volc_tts_enabled": False,
+    "volc_tts_resource_id": "seed-tts-2.0",
+    "volc_tts_speaker": "",
+    "voices_by_language": {},
 }
 
 

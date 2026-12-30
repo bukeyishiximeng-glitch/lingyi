@@ -19,12 +19,21 @@ from audio.sources import (
 )
 from app.demo import run_demo
 from pipeline.asr import prepare_whisper_model, transcribe_file
-from pipeline.mt import prepare_translation_packages, provider_from_environment
+from pipeline.mt import (
+    SUPPORTED_LANGUAGES,
+    missing_argos_pairs,
+    prepare_translation_packages,
+    provider_from_environment,
+    required_argos_pairs,
+    warm_argos_translations,
+)
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_RECORDING = PROJECT_ROOT / "recordings" / "stage0-test.wav"
 MODEL_ROOT = PROJECT_ROOT / "models"
+LANGUAGE_CHOICES = tuple(SUPPORTED_LANGUAGES.values())
+SOURCE_LANGUAGE_CHOICES = ("auto", *LANGUAGE_CHOICES)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -62,8 +71,8 @@ def build_parser() -> argparse.ArgumentParser:
     demo.add_argument("--output", type=Path, default=PROJECT_ROOT / "recordings" / "demo-capture.wav")
     demo.add_argument("--model-name", default="small")
     demo.add_argument("--model-dir", type=Path, default=MODEL_ROOT / "whisper")
-    demo.add_argument("--source-language", choices=("auto", "en", "zh"), default="auto")
-    demo.add_argument("--target-language", choices=("en", "zh"), default="zh")
+    demo.add_argument("--source-language", choices=SOURCE_LANGUAGE_CHOICES, default="auto")
+    demo.add_argument("--target-language", choices=LANGUAGE_CHOICES, default="zh")
     demo.add_argument("--translation-dir", type=Path, default=MODEL_ROOT / "argos")
     demo.add_argument("--translator", choices=("argos", "baidu", "volc"), default="argos")
     demo.add_argument("--fallback-offline", action="store_true")
@@ -80,8 +89,8 @@ def build_parser() -> argparse.ArgumentParser:
     live.add_argument("--duration", type=float, default=0.0, help="运行秒数，0 表示直到 Ctrl+C")
     live.add_argument("--model-name", default="small")
     live.add_argument("--model-dir", type=Path, default=MODEL_ROOT / "whisper")
-    live.add_argument("--source-language", choices=("auto", "en", "zh"), default="auto")
-    live.add_argument("--target-language", choices=("en", "zh"), default="zh")
+    live.add_argument("--source-language", choices=SOURCE_LANGUAGE_CHOICES, default="auto")
+    live.add_argument("--target-language", choices=LANGUAGE_CHOICES, default="zh")
     live.add_argument("--translation-dir", type=Path, default=MODEL_ROOT / "argos")
     live.add_argument("--translator", choices=("argos", "baidu", "volc"), default="argos")
     live.add_argument("--fallback-offline", action="store_true")
@@ -104,9 +113,14 @@ def build_parser() -> argparse.ArgumentParser:
     prepare_whisper.add_argument("--compute-type", default="int8")
 
     prepare_translation = commands.add_parser(
-        "prepare-translation", help="显式下载中英 Argos 语言包到本地"
+        "prepare-translation", help="显式下载 Argos 离线语言包到本地"
     )
     prepare_translation.add_argument("--model-dir", type=Path, default=MODEL_ROOT / "argos")
+    prepare_translation.add_argument(
+        "--pairs",
+        default="en-zh,zh-en",
+        help="按需下载的语言对（逗号分隔，如 en-zh,zh-en 或 ja-zh,zh-ja，非英语言对自动展开英语中转包）",
+    )
 
     prepare_voices = commands.add_parser(
         "prepare-voices", help="显式下载 Kokoro 中英文本地音色模型"
@@ -119,8 +133,8 @@ def build_parser() -> argparse.ArgumentParser:
     transcribe.add_argument("input", type=Path)
     transcribe.add_argument("--model-name", default="small")
     transcribe.add_argument("--model-dir", type=Path, default=MODEL_ROOT / "whisper")
-    transcribe.add_argument("--source-language", choices=("auto", "en", "zh"), default="auto")
-    transcribe.add_argument("--target-language", choices=("en", "zh"))
+    transcribe.add_argument("--source-language", choices=SOURCE_LANGUAGE_CHOICES, default="auto")
+    transcribe.add_argument("--target-language", choices=LANGUAGE_CHOICES)
     transcribe.add_argument("--translation-dir", type=Path, default=MODEL_ROOT / "argos")
     transcribe.add_argument("--translator", choices=("argos", "baidu", "volc"), default="argos")
     transcribe.add_argument("--fallback-offline", action="store_true")
@@ -201,9 +215,44 @@ def run_prepare_whisper(args: argparse.Namespace) -> int:
     return 0
 
 
+def _parse_raw_translation_pairs(raw: str) -> tuple[tuple[str, str], ...]:
+    pairs: list[tuple[str, str]] = []
+    for item in (raw or "").split(","):
+        token = item.strip()
+        if not token:
+            continue
+        normalized = token.replace("->", "-")
+        parts = [part.strip().lower() for part in normalized.split("-") if part.strip()]
+        if len(parts) != 2:
+            raise ValueError(f"无效的语言对格式: {token}（示例: ja-zh,zh-ja）")
+        pair = (parts[0], parts[1])
+        if pair[0] != pair[1] and pair not in pairs:
+            pairs.append(pair)
+    if not pairs:
+        raise ValueError("未指定需要下载的有效语言对")
+    return tuple(pairs)
+
+
+def _parse_translation_pairs(raw: str) -> tuple[tuple[str, str], ...]:
+    expanded: list[tuple[str, str]] = []
+    for from_code, to_code in _parse_raw_translation_pairs(raw):
+        for pair in required_argos_pairs(from_code, to_code):
+            if pair not in expanded:
+                expanded.append(pair)
+    if not expanded:
+        raise ValueError("未指定需要下载的有效语言对")
+    return tuple(expanded)
+
+
 def run_prepare_translation(args: argparse.Namespace) -> int:
-    print("准备 Argos 语言包: en->zh, zh->en")
-    prepare_translation_packages(args.model_dir, (("en", "zh"), ("zh", "en")))
+    raw_pairs = _parse_raw_translation_pairs(getattr(args, "pairs", "en-zh,zh-en"))
+    missing = missing_argos_pairs(args.model_dir, raw_pairs)
+    if not missing:
+        print(f"Argos 语言包已就绪: {args.model_dir}")
+        return 0
+    pair_labels = ", ".join(f"{src}->{tgt}" for src, tgt in missing)
+    print(f"准备 Argos 语言包: {pair_labels}")
+    prepare_translation_packages(args.model_dir, raw_pairs)
     print(f"Argos 语言包已就绪: {args.model_dir}")
     return 0
 
@@ -254,9 +303,9 @@ def run_live(args: argparse.Namespace) -> int:
     model = load_local_whisper_model(args.model_name, args.model_dir, args.device, args.compute_type)
     provider = provider_from_environment(args.translator, args.translation_dir, args.fallback_offline)
     if args.translator == "argos":
-        warm_from = source_language or ("en" if args.target_language == "zh" else "zh")
+        warm_from = source_language or ("zh" if args.target_language == "en" else "en")
         print("状态: 预热离线翻译模型...")
-        provider.translate("hello", warm_from, args.target_language)
+        warm_argos_translations(args.translation_dir, ((warm_from, args.target_language),))
 
     def on_subtitle(event: Any) -> None:
         print(f"[{event.session_time:5.1f}s] {event.original}")

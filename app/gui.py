@@ -25,6 +25,7 @@ from app.hotkeys import detect_pressed_key, is_key_down, key_display_name
 from app.settings_store import AppSettingsStore
 from overlay.window import SubtitleOverlay
 from pipeline.history import HistoryStore
+from pipeline.mt import LANGUAGE_NAMES as _MT_LANGUAGE_NAMES, SUPPORTED_LANGUAGES
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 MODEL_ROOT = PROJECT_ROOT / "models"
@@ -45,8 +46,8 @@ GREEN = "#177a43"
 RED = "#c93642"
 UI_FONT = "Microsoft YaHei UI"
 
-LANGUAGES = {"中文": "zh", "英语": "en"}
-LANGUAGE_NAMES = {"zh": "中文", "en": "英语"}
+LANGUAGES = dict(SUPPORTED_LANGUAGES)
+LANGUAGE_NAMES = dict(_MT_LANGUAGE_NAMES)
 TRANSLATORS = {
     "本地 Argos（离线）": "argos",
     "百度翻译（在线）": "baidu",
@@ -546,6 +547,16 @@ class TranslatorApp:
             PROJECT_ROOT / "config" / "app_settings.json"
         )
         self.user_settings = self.user_settings_store.load()
+        raw_voices_by_lang = self.user_settings.get("voices_by_language")
+        self._voices_by_language: dict[str, str] = (
+            {
+                str(k).strip().lower(): str(v).strip()
+                for k, v in raw_voices_by_lang.items()
+                if isinstance(k, str) and isinstance(v, str) and v.strip()
+            }
+            if isinstance(raw_voices_by_lang, dict)
+            else {}
+        )
         saved_vk = self.user_settings.get("ptt_key_vk")
         self.ptt_key_vk: int | None = (
             int(saved_vk)
@@ -2896,13 +2907,13 @@ class TranslatorApp:
                 self.settings_view.pack(fill="both", expand=True)
 
     def _refresh_voice_library_ui(self) -> None:
-        from pipeline.voices import EXTRA_VOICE_PACKS, is_pack_installed, list_imported_packs
+        from pipeline.voices import EXTRA_VOICE_PACKS, is_voice_pack_installed, list_imported_packs
 
         if not hasattr(self, "voice_library_page"):
             return
         busy = self._voice_pack_downloading is not None or self._voice_importing
         for pack_id, pack in EXTRA_VOICE_PACKS.items():
-            installed = is_pack_installed(pack.directory)
+            installed = is_voice_pack_installed(pack)
             status = self._voice_pack_status_labels[pack_id]
             button = self._voice_pack_buttons[pack_id]
             if self._voice_pack_downloading == pack_id:
@@ -4441,40 +4452,127 @@ class TranslatorApp:
             f"已应用：{label}，下一句译文开始生效"
         )
 
-    def _voice_id_for_language(self, language: str) -> str:
-        selected = self._voice_ids.get("unified")
-        from pipeline.voices import AUTO_VOICE, default_voice
+    def _set_language_voice(self, language: str, voice_id: str) -> bool:
+        lang = (language or "").strip().lower()
+        if lang not in {"zh", "en", "ja", "ko", "ru"}:
+            return False
+        if not voice_id or voice_id not in self._voice_id_to_label:
+            return False
+        self._voices_by_language[lang] = voice_id
+        self.user_settings["voices_by_language"] = dict(self._voices_by_language)
+        try:
+            self.user_settings_store.save(self.user_settings)
+        except OSError:
+            pass
+        label = self._voice_id_to_label[voice_id]
+        lang_name = LANGUAGE_NAMES.get(lang, lang)
+        self._set_preview_button_text(f"已设为{lang_name}输出音色：{label}")
+        return True
 
-        if selected == AUTO_VOICE:
+    def _voice_id_for_language(self, language: str) -> str:
+        from pipeline.voices import (
+            AUTO_VOICE,
+            SAPI_VOICE,
+            _SUPERTONIC_DEFAULT_VOICE,
+            _SUPERTONIC_PACK_ID,
+            default_voice,
+            is_voice_pack_installed,
+        )
+
+        normalized = (language or "").strip().lower().split("-", 1)[0]
+        explicit = self._voices_by_language.get(normalized)
+        if explicit and explicit in self._voice_id_to_label and explicit != AUTO_VOICE:
+            if explicit.startswith(f"{_SUPERTONIC_PACK_ID}:"):
+                if normalized != "zh" and is_voice_pack_installed(_SUPERTONIC_PACK_ID):
+                    return explicit
+            else:
+                return explicit
+        selected = self._voice_ids.get("unified")
+        if not normalized.startswith(("zh", "en")):
+            if selected and selected.startswith(f"{_SUPERTONIC_PACK_ID}:"):
+                return selected
+            if is_voice_pack_installed(_SUPERTONIC_PACK_ID):
+                return _SUPERTONIC_DEFAULT_VOICE
+            return SAPI_VOICE
+        if selected == AUTO_VOICE or not selected:
             return default_voice(
-                "en" if language.startswith("en") else "zh",
+                "en" if normalized.startswith("en") else "zh",
                 MODEL_ROOT / "kokoro-v1_1",
             )
-        if selected:
-            return selected
-
-        return default_voice("zh", MODEL_ROOT / "kokoro-v1_1")
+        return selected
 
     def _get_voice_synthesizer(self) -> Any:
         if self.voice_synthesizer is None:
             from pipeline.voices import LocalVoiceSynthesizer
 
+            volc_tts = None
+            if self.user_settings.get("volc_tts_enabled"):
+                volc_key = (
+                    (os.getenv("VOLC_TTS_API_KEY") or "").strip()
+                    or str(self.user_settings.get("volc_api_key") or "").strip()
+                    or (os.getenv("VOLC_TRANSLATE_API_KEY") or "").strip()
+                )
+                if volc_key:
+                    from pipeline.volc_tts import (
+                        DEFAULT_VOLC_TTS_RESOURCE_ID,
+                        DEFAULT_VOLC_TTS_SPEAKER,
+                        VolcengineTtsSynthesizer,
+                    )
+
+                    resource_id = (
+                        str(
+                            self.user_settings.get("volc_tts_resource_id") or ""
+                        ).strip()
+                        or DEFAULT_VOLC_TTS_RESOURCE_ID
+                    )
+                    speaker = (
+                        str(self.user_settings.get("volc_tts_speaker") or "").strip()
+                        or DEFAULT_VOLC_TTS_SPEAKER
+                    )
+                    volc_tts = VolcengineTtsSynthesizer(
+                        volc_key,
+                        resource_id=resource_id,
+                        speaker=speaker,
+                    )
             self.voice_synthesizer = LocalVoiceSynthesizer(
-                MODEL_ROOT / "kokoro-v1_1"
+                MODEL_ROOT / "kokoro-v1_1",
+                volc_tts=volc_tts,
             )
         return self.voice_synthesizer
 
-    def _preview_voice(self, voice_id: str | None = None) -> None:
+    def _preview_voice(
+        self, voice_id: str | None = None, preview_language: str | None = None
+    ) -> None:
         self._stop_voice_preview()
         stop_event = self._preview_stop = threading.Event()
         self._preview_token += 1
         token = self._preview_token
         self._set_preview_button_text("试听中...")
-        voice_id = voice_id or self._voice_id_for_language("zh")
-        text = (
-            "你好，这是中文译文试听。"
-            if voice_id == "auto"
-            else "你好，这是当前音色的试听。Hello, this is your voice preview."
+        requested_lang = (preview_language or "").strip().lower().split("-", 1)[0]
+        voice_id = voice_id or self._voice_id_for_language(requested_lang or "zh")
+        other_lang = LANGUAGES.get(self.other_lang_var.get(), "en")
+        my_lang = LANGUAGES.get(self.my_lang_var.get(), "zh")
+        preview_samples = {
+            "zh": "你好，这是当前音色的中文试听。",
+            "en": "Hello, I'll cover the left. Push the point!",
+            "ja": "左をカバーするから、ポイントに入って！",
+            "ko": "왼쪽을 엄호할 테니까, 거점으로 진입해!",
+            "ru": "Я прикрою левый фланг, заходи на точку!",
+        }
+        if requested_lang in preview_samples:
+            preview_lang = requested_lang
+        elif voice_id.startswith("supertonic_3_multilang:"):
+            if other_lang in {"ja", "ko", "ru", "en"}:
+                preview_lang = other_lang
+            elif my_lang in {"ja", "ko", "ru", "en"}:
+                preview_lang = my_lang
+            else:
+                preview_lang = "ja"
+        else:
+            preview_lang = "zh"
+        text = preview_samples.get(
+            preview_lang,
+            "你好，这是当前音色的试听。Hello, this is your voice preview.",
         )
         device_index = self.output_device_map.get(self.output_device_var.get())
         try:
@@ -4486,7 +4584,7 @@ class TranslatorApp:
                 )
             thread = threading.Thread(
                 target=self._run_voice_preview,
-                args=(text, "zh", voice_id, device_index, stop_event, token),
+                args=(text, preview_lang, voice_id, device_index, stop_event, token),
                 daemon=True,
             )
             self._preview_thread = thread
@@ -4522,17 +4620,25 @@ class TranslatorApp:
             player = AudioOutputPlayer()
             try:
                 if voice_id == AUTO_VOICE:
-                    jobs = (
+                    other_lang = LANGUAGES.get(self.other_lang_var.get(), "en")
+                    my_lang = LANGUAGES.get(self.my_lang_var.get(), "zh")
+                    samples = {
+                        "zh": "你好，这是中文译文试听。",
+                        "en": "Hello, this is the English voice preview.",
+                        "ja": "左をカバーするから、ポイントに入って！",
+                        "ko": "왼쪽을 엄호할 테니까, 거점으로 진입해!",
+                        "ru": "Я прикрою левый фланг, заходи на точку!",
+                    }
+                    lang_order = [my_lang]
+                    if other_lang != my_lang:
+                        lang_order.append(other_lang)
+                    jobs = tuple(
                         (
-                            "你好，这是中文译文试听。",
-                            "zh",
-                            default_voice("zh", MODEL_ROOT / "kokoro-v1_1"),
-                        ),
-                        (
-                            "Hello, this is the English voice preview.",
-                            "en",
-                            default_voice("en", MODEL_ROOT / "kokoro-v1_1"),
-                        ),
+                            samples.get(lang, samples["en"]),
+                            lang,
+                            self._voice_id_for_language(lang),
+                        )
+                        for lang in lang_order
                     )
                 else:
                     jobs = ((text, language, voice_id),)
@@ -5000,21 +5106,42 @@ class TranslatorApp:
         ptt_mode: bool,
     ) -> None:
         try:
-            from pipeline.mt import provider_from_environment
+            from pipeline.mt import (
+                ensure_argos_packages,
+                missing_argos_pairs,
+                provider_from_environment,
+                warm_argos_translations,
+            )
             from pipeline.realtime import RealtimeEngine
             from audio.sources import build_capture_target
 
             target = build_capture_target(kind, pid, None)
             provider = provider_from_environment(translator, MODEL_ROOT / "argos", fallback)
             if translator == "argos":
-                self.events.put(("status", "准备离线翻译..."))
-                provider.translate("hello", source_language, target_language)
+                pairs = [(source_language, target_language)]
                 if mic_enabled:
-                    provider.translate(
-                        "hello", target_language, source_language
-                    )
+                    pairs.append((target_language, source_language))
+                if self._stop_requested:
+                    return
+                missing = missing_argos_pairs(MODEL_ROOT / "argos", tuple(pairs))
+                if missing:
+                    if self._stop_requested:
+                        return
+                    label = ", ".join(f"{s}→{t}" for s, t in missing)
+                    self.events.put(("status", f"正在下载离线语言包: {label}..."))
+                    ensure_argos_packages(MODEL_ROOT / "argos", tuple(pairs))
+                if self._stop_requested:
+                    return
+                self.events.put(("status", "准备离线翻译..."))
+                warm_argos_translations(MODEL_ROOT / "argos", tuple(pairs))
+                if self._stop_requested:
+                    return
+            if self._stop_requested:
+                return
             self.events.put(("status", "准备识别模型..."))
             model = self._get_or_load_whisper_model()
+            if self._stop_requested:
+                return
             device_label = getattr(model, "_resolved_device", "CPU")
             self.events.put(
                 (

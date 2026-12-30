@@ -825,7 +825,7 @@ class DesktopController:
             ]
         except Exception:
             history = []
-        from pipeline.voices import EXTRA_VOICE_PACKS, is_pack_installed
+        from pipeline.voices import EXTRA_VOICE_PACKS, is_voice_pack_installed
 
         packs = [
             {
@@ -834,7 +834,7 @@ class DesktopController:
                 "description": pack.description,
                 "license": pack.license,
                 "sourceUrl": pack.source_url,
-                "installed": is_pack_installed(pack.directory),
+                "installed": is_voice_pack_installed(pack),
             }
             for pack in EXTRA_VOICE_PACKS.values()
         ]
@@ -874,6 +874,11 @@ class DesktopController:
                 "appliedLabel": applied_label,
                 "pendingId": app._pending_voice_id,
                 "pendingLabel": pending_label,
+                "byLanguage": dict(app._voices_by_language),
+                "resolvedByLanguage": {
+                    code: app._voice_id_for_language(code)
+                    for code in ("zh", "en", "ja", "ko", "ru")
+                },
                 "choices": [
                     {"id": voice_id, "label": label}
                     for voice_id, label in app._voice_choices
@@ -1023,9 +1028,27 @@ class DesktopController:
                 )
         elif action == "preview_voice":
             voice_id = str(data.get("id") or "") or app._pending_voice_id
-            app._preview_voice(voice_id)
+            preview_lang = str(data.get("language") or "") or None
+            app._preview_voice(voice_id, preview_language=preview_lang)
         elif action == "apply_voice":
-            app._confirm_library_voice()
+            raw_langs = data.get("languages")
+            voice_id = str(data.get("id") or "") or app._pending_voice_id
+            if isinstance(raw_langs, list) and voice_id:
+                applied_any = False
+                for item in raw_langs:
+                    lang_code = str(item or "").strip().lower()
+                    if lang_code in {"zh", "en", "ja", "ko", "ru"}:
+                        applied_any = app._set_language_voice(lang_code, voice_id) or applied_any
+                if applied_any:
+                    app._set_preview_button_text(
+                        f"已将 {app._voice_id_to_label.get(voice_id, voice_id)} 设为多语通用输出音色"
+                    )
+            else:
+                target_lang = str(data.get("language") or "").strip().lower()
+                if target_lang in {"zh", "en", "ja", "ko", "ru"} and voice_id:
+                    app._set_language_voice(target_lang, voice_id)
+                else:
+                    app._confirm_library_voice()
         elif action == "download_voice_pack":
             app._download_voice_pack(str(data.get("id") or ""))
         elif action == "import_voice_pack":
@@ -1039,6 +1062,16 @@ class DesktopController:
                 return {"ok": False, "error": "不支持的翻译服务"}
             app.translator_var.set(value)
             app._on_translator_changed()
+        elif action == "open_external_url":
+            url = str(data.get("url") or "").strip()
+            allowed_urls = {
+                "https://console.bce.baidu.com/ai/#/ai/mt/overview/index",
+                "https://console.volcengine.com/speech/app",
+            }
+            if url not in allowed_urls:
+                return {"ok": False, "error": "不支持的外部链接"}
+            app._open_external_url(url)
+            return {"ok": True}
         elif action == "save_api_settings":
             for key, variable in (
                 ("baidu_api_key", app.baidu_api_key_var),

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ctypes
 import hashlib
+import http.client
 import json
 import os
 import re
@@ -25,7 +26,31 @@ MAX_PACKAGE_SIZE = 2 * 1024**3
 MAX_EXTRACTED_SIZE = 8 * 1024**3
 
 
-def latest_update(current_version: str) -> tuple[str, str, str, int] | None:
+def _has_local_core_models(app_dir: Path) -> bool:
+    """Return True when the local install holds real offline core model weights."""
+
+    models_dir = app_dir / "_internal" / "models"
+    whisper_small = models_dir / "whisper" / "models--Systran--faster-whisper-small"
+    has_whisper = whisper_small.is_dir() and any(
+        p.is_file() and p.stat().st_size > 0
+        for p in whisper_small.rglob("model.bin")
+    )
+    argos_packages = models_dir / "argos" / "argos-packages"
+    has_en_zh = argos_packages.is_dir() and any(
+        p.is_file() and p.stat().st_size > 0
+        for p in argos_packages.glob("translate-en_zh*/model/model.bin")
+    )
+    has_zh_en = argos_packages.is_dir() and any(
+        p.is_file() and p.stat().st_size > 0
+        for p in argos_packages.glob("translate-zh_en*/model/model.bin")
+    )
+    return has_whisper and has_en_zh and has_zh_en
+
+
+def latest_update(
+    current_version: str,
+    prefer_lite: bool = False,
+) -> tuple[str, str, str, int] | None:
     request = urllib.request.Request(RELEASE_API, headers={"User-Agent": "LingYi"})
     with urllib.request.urlopen(request, timeout=10) as response:
         release = json.loads(response.read(1024 * 1024))
@@ -37,20 +62,26 @@ def latest_update(current_version: str) -> tuple[str, str, str, int] | None:
     version = tag[1:]
     if tuple(map(int, version.split("."))) <= tuple(map(int, current_version.split("."))):
         return None
-    name = f"LingYi-{version}-win64.zip"
-    url = f"https://github.com/{REPOSITORY}/releases/download/{tag}/{name}"
-    for asset in release["assets"]:
-        digest = asset.get("digest") or ""
-        size = asset.get("size")
-        if (
-            asset.get("name") == name
-            and asset.get("browser_download_url") == url
-            and asset.get("state") == "uploaded"
-            and re.fullmatch(r"sha256:[a-f0-9]{64}", digest)
-            and isinstance(size, int)
-            and 0 < size <= MAX_PACKAGE_SIZE
-        ):
-            return version, url, digest[7:], size
+    candidate_names = (
+        (f"LingYi-{version}-win64-lite.zip", f"LingYi-{version}-win64.zip")
+        if prefer_lite
+        else (f"LingYi-{version}-win64.zip",)
+    )
+    assets = release.get("assets") or []
+    for name in candidate_names:
+        url = f"https://github.com/{REPOSITORY}/releases/download/{tag}/{name}"
+        for asset in assets:
+            digest = asset.get("digest") or ""
+            size = asset.get("size")
+            if (
+                asset.get("name") == name
+                and asset.get("browser_download_url") == url
+                and asset.get("state") == "uploaded"
+                and re.fullmatch(r"sha256:[a-f0-9]{64}", digest)
+                and isinstance(size, int)
+                and 0 < size <= MAX_PACKAGE_SIZE
+            ):
+                return version, url, digest[7:], size
     return None
 
 
@@ -148,13 +179,21 @@ class PortableUpdater:
             ).strip()
             if not re.fullmatch(VERSION_PATTERN, version):
                 return
-            update = latest_update(version)
-        except (OSError, ValueError, KeyError, TypeError):
+            update = latest_update(
+                version,
+                prefer_lite=_has_local_core_models(self.app_dir),
+            )
+        except (OSError, ValueError, KeyError, TypeError, http.client.HTTPException):
             return
         if update is None:
             return
-        version, _, _, size = update
-        if self.message(f"发现 {version}，下载约 {size / 1024**2:.0f} MiB。现在下载？", 0x24) != 6:
+        version, url, _, size = update
+        prompt = (
+            f"发现 {version} 精简更新包，下载约 {size / 1024**2:.0f} MiB（保留本地模型）。现在下载？"
+            if url.endswith("-lite.zip")
+            else f"发现 {version}，下载约 {size / 1024**2:.0f} MiB。现在下载？"
+        )
+        if self.message(prompt, 0x24) != 6:
             return
         def report(phase: str, received: int, total: int) -> None:
             self._status = {
@@ -165,7 +204,13 @@ class PortableUpdater:
         try:
             workspace = Path(tempfile.mkdtemp(prefix=".lingyi-update-", dir=self.app_dir))
             self.pending = stage_update(update, workspace / "ready", report)
-        except (OSError, ValueError, zipfile.BadZipFile, RuntimeError) as error:
+        except (
+            OSError,
+            ValueError,
+            zipfile.BadZipFile,
+            RuntimeError,
+            http.client.HTTPException,
+        ) as error:
             if workspace is not None:
                 shutil.rmtree(workspace, ignore_errors=True)
             report("failed", 0, size)
@@ -188,6 +233,30 @@ class PortableUpdater:
                         source, new / relative, dirs_exist_ok=True,
                         ignore=shutil.ignore_patterns("webview"),
                     )
+            old_models = old / "models"
+            new_models = new / "models"
+            if old_models.is_dir():
+                for entry in old_models.iterdir():
+                    if entry.is_dir() and not (new_models / entry.name).exists():
+                        shutil.copytree(
+                            entry,
+                            new_models / entry.name,
+                            dirs_exist_ok=True,
+                        )
+            # Merge extra user-installed packages/models when updating with a full release.
+            for sub_relative in ("models/argos/argos-packages", "models/whisper"):
+                old_sub = old / sub_relative
+                new_sub = new / sub_relative
+                if not old_sub.is_dir():
+                    continue
+                for src_file in old_sub.rglob("*"):
+                    if not src_file.is_file():
+                        continue
+                    rel = src_file.relative_to(old_sub)
+                    dest_file = new_sub / rel
+                    if not dest_file.exists():
+                        dest_file.parent.mkdir(parents=True, exist_ok=True)
+                        shutil.copy2(src_file, dest_file)
             helper = workspace / "apply-update.ps1"
             script = (old / "scripts" / "apply_update.ps1").read_text(encoding="utf-8")
             helper.write_text(script, encoding="utf-8-sig")

@@ -9,7 +9,12 @@
   let lastMessageKey = "";
   let lastStatusSerial = -1;
   let lastHistoryKey = "";
-  let currentVoiceFilter = "all";
+  let currentVoiceFilter = "zh";
+  const VOICE_LANG_NAMES = {
+    zh: "中文",
+    en: "英语",
+    multi: "日/韩/俄",
+  };
   let selectedHistoryId = null;
   let deviceCandidate = "";
   let capturingKey = false;
@@ -173,50 +178,120 @@
   }
 
   function voiceLanguage(label) {
+    if (/Supertonic|多语/i.test(label)) return "multi";
     if (/English|英文/i.test(label)) return "en";
     if (/中文|女声|男声/.test(label)) return "zh";
     return "mixed";
+  }
+
+  function voiceSupportsLanguage(option, lang) {
+    const id = String(option.id || "");
+    if (id === "auto") return false;
+    const category = voiceLanguage(option.label);
+    if (lang === "zh") return category === "zh";
+    if (lang === "en") return category === "en" || category === "multi";
+    return category === "multi";
+  }
+
+  function compactVoiceSummary(voice, data) {
+    const choices = voice?.choices || [];
+    const labelOf = (id) => (choices.find((item) => item.id === id) || {}).label || "";
+    const resolved = voice?.resolvedByLanguage || {};
+    const targetName = data?.otherLanguage || "英语";
+    const targetCode = { "中文": "zh", "英语": "en", "日语": "ja", "韩语": "ko", "俄语": "ru" }[targetName] || "en";
+    const targetVoice = labelOf(resolved[targetCode]) || voice?.appliedLabel || "本地音色";
+    const engine = String(resolved[targetCode] || "").startsWith("supertonic_3_multilang:") ? "Supertonic 3" : "Kokoro";
+    return `${targetVoice} · ${engine}`;
   }
 
   function renderVoices(data) {
     const voice = data.voice || {};
     const grid = $("#voiceGrid");
     if (!grid) return;
-    const key = `${(voice.choices || []).map((item) => item.id).join("|")}:${voice.pendingId}:${currentVoiceFilter}`;
+    const activeLang = VOICE_LANG_NAMES[currentVoiceFilter] ? currentVoiceFilter : "zh";
+    const activeLangName = VOICE_LANG_NAMES[activeLang];
+    const isMultiTab = activeLang === "multi";
+    const resolvedByLang = voice.resolvedByLanguage || {};
+    const boundVoiceId = isMultiTab
+      ? (resolvedByLang.ja || resolvedByLang.ko || resolvedByLang.ru || "")
+      : (resolvedByLang[activeLang] || voice.appliedId || "");
+    const choices = voice.choices || [];
+    const choiceLabel = (id) => (choices.find((item) => item.id === id) || {}).label || "";
+    const compatible = choices.filter((item) => voiceSupportsLanguage(item, activeLang));
+    const selectedId =
+      compatible.some((item) => item.id === voice.pendingId)
+        ? voice.pendingId
+        : boundVoiceId;
+    const key = `${choices.map((item) => item.id).join("|")}:${selectedId}:${boundVoiceId}:${activeLang}`;
     if (grid.dataset.runtimeKey !== key) {
       grid.dataset.runtimeKey = key;
       grid.replaceChildren();
-      for (const option of voice.choices || []) {
-        const language = voiceLanguage(option.label);
+      for (const option of compatible) {
+        const isSupertonic = String(option.id || "").startsWith("supertonic_3_multilang:");
+        const isBound = option.id === boundVoiceId;
         const card = document.createElement("button");
         card.type = "button";
-        card.className = `voice-card${option.id === voice.pendingId ? " is-selected" : ""}${currentVoiceFilter !== "all" && language !== currentVoiceFilter ? " is-hidden" : ""}`;
-        card.dataset.language = language;
+        card.className = `voice-card${option.id === selectedId ? " is-selected" : ""}`;
+        card.dataset.language = activeLang;
         card.dataset.voiceId = option.id;
         card.dataset.voice = option.label;
         card.innerHTML = `
           <span class="voice-card-top">
             <span class="voice-orbit" aria-hidden="true"></span>
-            <span class="check-mark"><svg class="icon" style="width:14px;height:14px" aria-hidden="true"><use href="#i-check"></use></svg></span>
+            <span class="voice-badges" style="display:inline-flex;align-items:center;gap:6px;">
+              <span class="voice-bound-badge" style="display:none;padding:2px 7px;border-radius:999px;font-size:11px;font-weight:600;background:rgba(0,113,236,0.12);color:#0062ce;">当前输出</span>
+              <span class="check-mark"><svg class="icon" style="width:14px;height:14px" aria-hidden="true"><use href="#i-check"></use></svg></span>
+            </span>
           </span>
           <span><span class="voice-name"></span><span class="voice-desc"></span></span>
-          <span class="voice-meta"><span>Kokoro · 本地音色</span><span class="voice-play"><svg class="icon" style="width:14px;height:14px" aria-hidden="true"><use href="#i-play"></use></svg><span>试听</span></span></span>`;
+          <span class="voice-meta"><span class="voice-engine"></span><span class="voice-play"><svg class="icon" style="width:14px;height:14px" aria-hidden="true"><use href="#i-play"></use></svg><span>试听</span></span></span>`;
+        if (isBound) {
+          $(".voice-bound-badge", card).style.display = "inline-flex";
+        }
         $(".voice-name", card).textContent = option.label;
-        $(".voice-desc", card).textContent =
-          language === "en" ? "英语译文播报" : language === "zh" ? "中文译文播报" : "中英混合译文播报";
+        $(".voice-desc", card).textContent = isSupertonic
+          ? "通用多语：英 / 日 / 韩 / 俄共用同一音色"
+          : `作为${activeLangName}译文的输出音色`;
+        $(".voice-engine", card).textContent = isSupertonic
+          ? "Supertonic 3 · 英/日/韩/俄"
+          : "Kokoro · 本地音色";
         card.addEventListener("click", () => command("select_voice", { id: option.id }));
         $(".voice-play", card).addEventListener("click", (event) => {
           event.stopPropagation();
-          command("preview_voice", { id: option.id });
+          command("preview_voice", { id: option.id, language: isMultiTab ? "ja" : activeLang });
         });
         grid.append(card);
       }
     }
 
-    $("#currentVoiceTitle").textContent = voice.pendingLabel || voice.appliedLabel || "本地音色";
-    $("#currentVoiceDescription").textContent = "当前选定音色。试听满意后应用到下一句译文。";
-    $("#selectedVoiceSummary").textContent = `${voice.appliedLabel || "本地音色"} · Kokoro`;
-    $("#applyVoice").disabled = !voice.pendingId || voice.pendingId === voice.appliedId;
+    const boundLabel = choiceLabel(boundVoiceId) || voice.appliedLabel || "未选择";
+    const selectedLabel = choiceLabel(selectedId) || boundLabel;
+    $("#currentVoiceTitle").textContent = `${activeLangName}输出音色 · ${selectedLabel}`;
+    $("#currentVoiceDescription").textContent = isMultiTab
+      ? `已绑定「${boundLabel}」。翻译成日语、韩语、俄语时共用此音色播报；试听默认播日语效果。`
+      : `已绑定「${boundLabel}」。翻译成${activeLangName}时将自动使用此音色播报；点击试听可直接听${activeLangName}效果。`;
+    $("#selectedVoiceSummary").textContent = compactVoiceSummary(voice, state);
+    const selectedIsSupertonic = String(selectedId || "").startsWith("supertonic_3_multilang:");
+    const applyButton = $("#applyVoice");
+    applyButton.textContent = selectedId === boundVoiceId ? "已绑定" : "应用音色";
+    applyButton.disabled = !selectedId || selectedId === boundVoiceId;
+    let applyMultiBtn = $("#applyVoiceMulti");
+    if (!applyMultiBtn) {
+      applyMultiBtn = document.createElement("button");
+      applyMultiBtn.id = "applyVoiceMulti";
+      applyMultiBtn.type = "button";
+      applyMultiBtn.className = "button button-quiet";
+      applyMultiBtn.textContent = "同步至英语";
+      applyMultiBtn.title = "同时将英语、日语、韩语、俄语都设为当前音色";
+      applyMultiBtn.addEventListener("click", (event) => {
+        event.stopImmediatePropagation();
+        const vid = $("#voiceGrid .voice-card.is-selected")?.dataset.voiceId || state?.voice?.pendingId || "";
+        if (!vid) return;
+        command("apply_voice", { id: vid, languages: ["en", "ja", "ko", "ru"] });
+      }, true);
+      applyButton.parentElement?.insertBefore(applyMultiBtn, applyButton);
+    }
+    applyMultiBtn.hidden = !selectedIsSupertonic;
     renderVoicePacks(voice);
   }
 
@@ -671,11 +746,27 @@
       input.style.color = "var(--label)";
       fields.append(settingRow(name, "只保存在本机", input));
     };
+    const addLinkRow = (label, url) => {
+      const linkBtn = document.createElement("button");
+      linkBtn.type = "button";
+      linkBtn.className = "button button-quiet button-small";
+      linkBtn.textContent = label;
+      linkBtn.addEventListener("click", () => command("open_external_url", { url }, false));
+      fields.append(settingRow("获取密钥", "在浏览器打开官方控制台", linkBtn));
+    };
     if (provider.includes("百度")) {
       add("runtimeBaiduKey", "百度 API Key", data.settings?.hasBaiduKey);
       add("runtimeBaiduSecret", "百度 Secret Key", data.settings?.hasBaiduSecret);
+      addLinkRow(
+        "打开百度智能云控制台 ↗",
+        "https://console.bce.baidu.com/ai/#/ai/mt/overview/index"
+      );
     } else if (provider.includes("火山")) {
       add("runtimeVolcKey", "火山引擎 API Key", data.settings?.hasVolcKey);
+      addLinkRow(
+        "打开火山引擎控制台 ↗",
+        "https://console.volcengine.com/speech/app"
+      );
     } else {
       fields.hidden = true;
       return;
@@ -721,8 +812,15 @@
     $("#micMeter").classList.toggle("is-testing", Boolean(data.micTesting));
     $("#micTest").textContent = data.micTesting ? "停止" : "测试";
     const subtitle = { "英语": "English", "中文": "中文" }[data.otherLanguage] || data.otherLanguage;
-    $("#sessionLanguagePair").textContent = `${data.mineLanguage} ⇄ ${subtitle} · 本地翻译`;
-    $("#selectedVoiceSummary").textContent = `${data.voice?.appliedLabel || "本地音色"} · Kokoro`;
+    const activeTranslator = String(data.settings?.translator || data.translator || "");
+    const translatorLabel =
+      activeTranslator.includes("百度")
+        ? "百度翻译"
+        : activeTranslator.includes("火山")
+          ? "火山翻译"
+          : "本地翻译";
+    $("#sessionLanguagePair").textContent = `${data.mineLanguage} ⇄ ${subtitle} · ${translatorLabel}`;
+    $("#selectedVoiceSummary").textContent = compactVoiceSummary(data.voice, data);
     const localModel = $(".local-status p");
     if (localModel && data.modelDevice) localModel.textContent = data.modelDevice;
 
@@ -828,8 +926,10 @@
     $("#swapLanguages").addEventListener("click", async (event) => {
       event.stopImmediatePropagation();
       if (!state) return;
-      await command("set_language", { target: "mine", value: state.otherLanguage });
-      await command("set_language", { target: "other", value: state.mineLanguage });
+      const prevMine = state.mineLanguage;
+      const prevOther = state.otherLanguage;
+      await command("set_language", { target: "mine", value: prevOther });
+      await command("set_language", { target: "other", value: prevMine });
     }, true);
     $$("[data-direction]").forEach((button) => {
       button.addEventListener("click", (event) => {
@@ -899,11 +999,20 @@
 
     $("#applyVoice").addEventListener("click", (event) => {
       event.stopImmediatePropagation();
-      command("apply_voice");
+      const vid = $("#voiceGrid .voice-card.is-selected")?.dataset.voiceId || state?.voice?.pendingId || "";
+      if (currentVoiceFilter === "multi") {
+        command("apply_voice", { id: vid, languages: ["ja", "ko", "ru"] });
+      } else {
+        command("apply_voice", { id: vid, language: currentVoiceFilter });
+      }
     }, true);
     $("#previewCurrentVoice").addEventListener("click", (event) => {
       event.stopImmediatePropagation();
-      command("preview_voice", { id: state?.voice?.pendingId || "" });
+      const vid = $("#voiceGrid .voice-card.is-selected")?.dataset.voiceId || state?.voice?.pendingId || "";
+      command("preview_voice", {
+        id: vid,
+        language: currentVoiceFilter === "multi" ? "ja" : currentVoiceFilter,
+      });
     }, true);
     $$("[data-filter]").forEach((button) => {
       button.addEventListener("click", (event) => {

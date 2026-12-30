@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 import shutil
 import sys
+import tarfile
+import tempfile
 import threading
 import time
+import urllib.request
 import uuid
 import wave
 import zipfile
@@ -83,6 +87,8 @@ class VoicePack:
     base_url: str
     file_sizes: dict[str, int] = field(default_factory=dict)
     voice_ids: tuple[str, ...] = ()
+    engine: str = "kokoro"
+    archive_url: str = ""
 
 
 DEFAULT_VOICES: dict[str, str] = {
@@ -113,6 +119,27 @@ _BASE_VOICE_SPECS: dict[str, VoiceSpec] = {
     "kokoro_v1_0:bm_george": VoiceSpec("kokoro_v1_0:bm_george", "en", "扩展 · 英文 George", 26, "bm_george"),
 }
 
+_SUPERTONIC_PACK_ID = "supertonic_3_multilang"
+_SUPERTONIC_DEFAULT_VOICE = f"{_SUPERTONIC_PACK_ID}:0"
+_SUPERTONIC_LANGUAGES: frozenset[str] = frozenset(
+    {
+        "en", "ko", "ja", "ar", "bg", "cs", "da", "de", "el", "es",
+        "et", "fi", "fr", "hi", "hr", "hu", "id", "it", "lt", "lv",
+        "nl", "pl", "pt", "ro", "ru", "sk", "sl", "sv", "tr", "uk", "vi",
+    }
+)
+_SUPERTONIC_VOICE_SPECS: dict[str, VoiceSpec] = {
+    f"{_SUPERTONIC_PACK_ID}:{sid}": VoiceSpec(
+        f"{_SUPERTONIC_PACK_ID}:{sid}",
+        "multi",
+        f"多语 · Supertonic {sid + 1}",
+        sid,
+        str(sid),
+    )
+    for sid in range(10)
+}
+_BASE_VOICE_SPECS.update(_SUPERTONIC_VOICE_SPECS)
+
 VOICE_CATALOG: dict[str, VoiceSpec] = dict(_BASE_VOICE_SPECS)
 
 EXTRA_VOICE_PACKS: dict[str, VoicePack] = {
@@ -131,6 +158,35 @@ EXTRA_VOICE_PACKS: dict[str, VoicePack] = {
             if voice_id.startswith("kokoro_v1_0:")
         ),
     ),
+    "supertonic_3_multilang": VoicePack(
+        id="supertonic_3_multilang",
+        title="Supertonic 3 多语种音色包（日/韩/俄/英等）",
+        description="覆盖日、韩、俄、英等 31 种语言 · 10 个音色 · INT8 离线包（不支持中文）",
+        license="Open Source (sherpa-onnx)",
+        source_url="https://github.com/k2-fsa/sherpa-onnx/releases/tag/tts-models",
+        directory=VOICE_LIBRARY_DIR / "supertonic_3_multilang",
+        base_url="",
+        voice_ids=tuple(_SUPERTONIC_VOICE_SPECS.keys()),
+        engine="supertonic",
+        archive_url=(
+            "https://github.com/k2-fsa/sherpa-onnx/releases/download/"
+            "tts-models/sherpa-onnx-supertonic-3-tts-int8-2026-05-11.tar.bz2"
+        ),
+    ),
+    "piper_ru_irina": VoicePack(
+        id="piper_ru_irina",
+        title="Piper 俄语女声包（Irina）",
+        description="俄语 Irina 中等音质 · 约 64 MB · 按需下载",
+        license="MIT (Piper / sherpa-onnx)",
+        source_url="https://github.com/k2-fsa/sherpa-onnx/releases/tag/tts-models",
+        directory=VOICE_LIBRARY_DIR / "piper_ru_irina",
+        base_url="",
+        engine="vits",
+        archive_url=(
+            "https://github.com/k2-fsa/sherpa-onnx/releases/download/"
+            "tts-models/vits-piper-ru_RU-irina-medium.tar.bz2"
+        ),
+    ),
 }
 
 
@@ -140,6 +196,33 @@ def is_pack_installed(directory: Path) -> bool:
         and (directory / filename).stat().st_size > 0
         for filename in KOKORO_FILE_SIZES
     )
+
+
+def is_voice_pack_installed(
+    pack: VoicePack | str,
+    library_dir: Path | None = None,
+) -> bool:
+    """Check whether a Kokoro, Supertonic, or Piper/VITS voice pack is installed."""
+
+    if isinstance(pack, str):
+        found = EXTRA_VOICE_PACKS.get(pack)
+        if found is None:
+            return is_pack_installed(Path(library_dir or VOICE_LIBRARY_DIR) / pack)
+        pack = found
+    directory = (
+        Path(library_dir) / pack.id if library_dir is not None else pack.directory
+    )
+    if not directory.is_dir():
+        return False
+    if pack.engine == "supertonic":
+        return (directory / "tts.json").is_file() and any(
+            p.is_file() and p.stat().st_size > 0 for p in directory.glob("*.onnx")
+        )
+    if pack.engine == "vits":
+        return (directory / "tokens.txt").is_file() and any(
+            p.is_file() and p.stat().st_size > 0 for p in directory.glob("*.onnx")
+        )
+    return is_pack_installed(directory)
 
 
 def is_backend_installed(voice_dir: Path | None = None) -> bool:
@@ -328,7 +411,16 @@ def available_voice_choices(
             if voice_id.startswith("kokoro:") and spec.language == language
         )
     for pack in EXTRA_VOICE_PACKS.values():
-        if not is_pack_installed(library / pack.id):
+        if not is_voice_pack_installed(pack, library_dir=library):
+            continue
+        if pack.engine == "supertonic":
+            if language in _SUPERTONIC_LANGUAGES:
+                choices.extend(
+                    (voice_id, _BASE_VOICE_SPECS[voice_id].label)
+                    for voice_id in pack.voice_ids
+                )
+            continue
+        if pack.engine != "kokoro":
             continue
         choices.extend(
             (voice_id, _BASE_VOICE_SPECS[voice_id].label)
@@ -430,6 +522,70 @@ def prepare_voices(
     )
 
 
+def _download_tar_bz2_pack(
+    target: Path,
+    archive_url: str,
+    progress: Callable[[str], None] | None = None,
+) -> Path:
+    """Download and safely extract a .tar.bz2 sherpa-onnx voice pack."""
+
+    target.parent.mkdir(parents=True, exist_ok=True)
+    if progress:
+        progress("正在连接下载源...")
+    with tempfile.NamedTemporaryFile(
+        prefix=f"{target.name}-",
+        suffix=".tar.bz2",
+        dir=target.parent,
+        delete=False,
+    ) as tmp:
+        archive_path = Path(tmp.name)
+    staging_dir: Path | None = None
+    try:
+        request = urllib.request.Request(archive_url, headers={"User-Agent": "LingYi"})
+        received = 0
+        last_mb = -1
+        with urllib.request.urlopen(request, timeout=60) as response, archive_path.open("wb") as out:
+            total = int(response.headers.get("Content-Length") or 0)
+            while chunk := response.read(256 * 1024):
+                out.write(chunk)
+                received += len(chunk)
+                cur_mb = received // (1024 * 1024)
+                if progress and cur_mb != last_mb:
+                    last_mb = cur_mb
+                    if total > 0:
+                        pct = min(100, int(100 * received / total))
+                        progress(f"下载中 {received / 1024**2:.1f} / {total / 1024**2:.1f} MB ({pct}%)")
+                    else:
+                        progress(f"下载中 {received / 1024**2:.1f} MB")
+        if progress:
+            progress("正在解压音色包...")
+        staging_dir = Path(tempfile.mkdtemp(prefix=f".{target.name}-extract-", dir=target.parent))
+        root_resolved = staging_dir.resolve()
+        with tarfile.open(archive_path, "r:bz2") as archive:
+            members = archive.getmembers()
+            for member in members:
+                if member.issym() or member.islnk() or member.isdev():
+                    raise RuntimeError("音色包包含不安全的链接或设备文件")
+                dest = (staging_dir / member.name).resolve()
+                if not str(dest).startswith(str(root_resolved) + os.sep) and dest != root_resolved:
+                    raise RuntimeError("音色包包含越界路径")
+            archive.extractall(staging_dir, members=members)
+        children = [item for item in staging_dir.iterdir()]
+        extracted_root = (
+            children[0] if len(children) == 1 and children[0].is_dir() else staging_dir
+        )
+        if target.exists():
+            shutil.rmtree(target)
+        shutil.move(str(extracted_root), str(target))
+        if progress:
+            progress("已安装")
+        return target
+    finally:
+        archive_path.unlink(missing_ok=True)
+        if staging_dir is not None and staging_dir.exists():
+            shutil.rmtree(staging_dir, ignore_errors=True)
+
+
 def download_voice_pack(
     pack_id: str,
     voice_library_dir: Path | None = None,
@@ -440,6 +596,8 @@ def download_voice_pack(
         raise ValueError(f"未知音色包: {pack_id}")
     library = Path(voice_library_dir or VOICE_LIBRARY_DIR)
     target = library / pack.id
+    if pack.archive_url:
+        return _download_tar_bz2_pack(target, pack.archive_url, progress)
     _download_files(target, pack.base_url, pack.file_sizes, progress)
     return target
 
@@ -581,6 +739,7 @@ class LocalVoiceSynthesizer:
         melo_dir: Path | None = None,
         sapi: Any = None,
         tts_loader: Callable[[Path], Any] | None = None,
+        volc_tts: Any = None,
     ):
         self.voice_dir = Path(voice_dir or DEFAULT_VOICE_DIR)
         self.voice_library_dir = Path(voice_library_dir or VOICE_LIBRARY_DIR)
@@ -589,6 +748,7 @@ class LocalVoiceSynthesizer:
         )
         self._sapi = sapi or WindowsSapiSynthesizer()
         self._tts_loader = tts_loader
+        self._volc_tts = volc_tts
         self._tts_cache: dict[str, Any] = {}
         self._lock = threading.RLock()
 
@@ -691,6 +851,60 @@ class LocalVoiceSynthesizer:
             wav_file.writeframes(pcm.tobytes())
         return output_path
 
+    def _load_supertonic_tts(self, pack_dir: Path) -> Any:
+        key = f"supertonic:{pack_dir.resolve()}"
+        if key in self._tts_cache:
+            return self._tts_cache[key]
+        if self._tts_loader is not None:
+            tts = self._tts_loader(pack_dir)
+        else:
+            try:
+                import sherpa_onnx
+            except ImportError as exc:
+                raise RuntimeError(
+                    "缺少 sherpa-onnx，请先运行 scripts\\setup.ps1"
+                ) from exc
+            config = sherpa_onnx.OfflineTtsConfig(
+                model=sherpa_onnx.OfflineTtsModelConfig(
+                    supertonic=sherpa_onnx.OfflineTtsSupertonicModelConfig(
+                        duration_predictor=str(pack_dir / "duration_predictor.int8.onnx"),
+                        text_encoder=str(pack_dir / "text_encoder.int8.onnx"),
+                        vector_estimator=str(pack_dir / "vector_estimator.int8.onnx"),
+                        vocoder=str(pack_dir / "vocoder.int8.onnx"),
+                        tts_json=str(pack_dir / "tts.json"),
+                        unicode_indexer=str(pack_dir / "unicode_indexer.bin"),
+                        voice_style=str(pack_dir / "voice.bin"),
+                    ),
+                    num_threads=4,
+                    debug=False,
+                    provider="cpu",
+                ),
+            )
+            if not config.validate():
+                raise RuntimeError("Supertonic 3 本地语音模型配置无效")
+            tts = sherpa_onnx.OfflineTts(config)
+        self._tts_cache[key] = tts
+        return tts
+
+    def _synthesize_supertonic(
+        self, text: str, lang: str, sid: int, output_path: Path
+    ) -> Path:
+        pack_dir = self.voice_library_dir / _SUPERTONIC_PACK_ID
+        with self._lock:
+            tts = self._load_supertonic_tts(pack_dir)
+            if self._tts_loader is not None:
+                audio = tts.generate(text, sid=sid, speed=1.0)
+            else:
+                import sherpa_onnx
+
+                gen_cfg = sherpa_onnx.GenerationConfig()
+                gen_cfg.sid = max(0, min(9, int(sid)))
+                gen_cfg.speed = 1.0
+                gen_cfg.num_steps = 5
+                gen_cfg.extra = {"lang": lang}
+                audio = tts.generate(text, gen_cfg)
+        return self._write_generated_audio(audio, output_path)
+
     def synthesize(
         self,
         text: str,
@@ -699,12 +913,39 @@ class LocalVoiceSynthesizer:
         voice: str | None = None,
     ) -> Path:
         output_path = Path(output_path)
-        voice_id = voice or default_voice(language, self.voice_dir)
+        if self._volc_tts is not None and not (voice and voice.startswith("sapi:")):
+            try:
+                return self._volc_tts.synthesize(text, language, output_path, voice)
+            except Exception as exc:
+                logging.getLogger(__name__).warning(
+                    "火山引擎 TTS 失败，已回退本地音色: %s", exc
+                )
+        lang = (language or "").strip().lower().split("-", 1)[0]
+        fallback_voice = None if (voice and voice.startswith("volc:")) else voice
+        voice_id = fallback_voice or default_voice(language, self.voice_dir)
         if voice_id == MELO_VOICE and is_melo_installed(self.melo_dir):
             with self._lock:
                 tts = self._load_melo_tts()
                 audio = tts.generate(text, sid=0, speed=1.0)
             return self._write_generated_audio(audio, output_path)
+        supertonic_installed = is_voice_pack_installed(
+            _SUPERTONIC_PACK_ID, self.voice_library_dir
+        )
+        if (
+            supertonic_installed
+            and lang in _SUPERTONIC_LANGUAGES
+            and voice_id.startswith(f"{_SUPERTONIC_PACK_ID}:")
+        ):
+            raw_sid = voice_id.partition(":")[2]
+            sid = int(raw_sid) if raw_sid.isdigit() else 0
+            return self._synthesize_supertonic(text, lang, sid, output_path)
+        if (
+            supertonic_installed
+            and lang in _SUPERTONIC_LANGUAGES
+            and lang not in {"zh", "en"}
+            and (voice_id in {AUTO_VOICE, SAPI_VOICE} or not voice_id.startswith("sapi:"))
+        ):
+            return self._synthesize_supertonic(text, lang, 0, output_path)
         spec = _find_voice_spec(voice_id, self.voice_library_dir)
         pack_dir = _pack_directory(
             _pack_id(voice_id),
@@ -721,9 +962,16 @@ class LocalVoiceSynthesizer:
                 tts = self._load_tts(pack_dir)
                 audio = tts.generate(text, sid=spec.speaker_id, speed=1.0)
             return self._write_generated_audio(audio, output_path)
-        return self._sapi.synthesize(text, language, output_path, voice)
+        return self._sapi.synthesize(text, language, output_path, fallback_voice)
 
     def close(self) -> None:
         with self._lock:
             self._tts_cache.clear()
+        if self._volc_tts is not None:
+            close_volc = getattr(self._volc_tts, "close", None)
+            if callable(close_volc):
+                try:
+                    close_volc()
+                except Exception:
+                    pass
         self._sapi.close()

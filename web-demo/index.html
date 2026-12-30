@@ -548,9 +548,24 @@
       font-weight: 700;
     }
 
+    .broadcast-label {
+      display: flex;
+      min-width: 0;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .broadcast-label > span {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
     .panel-note {
       color: var(--secondary);
       font-size: 0.72rem;
+      white-space: nowrap;
     }
 
     .segmented {
@@ -1202,18 +1217,31 @@
       display: flex;
       align-items: center;
       gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .summary-controls .button {
+      white-space: nowrap;
     }
 
     .voice-toolbar {
       display: flex;
-      align-items: center;
+      align-items: flex-end;
       justify-content: space-between;
-      gap: 16px;
+      flex-wrap: wrap;
+      gap: 12px 16px;
       margin-bottom: 12px;
     }
 
     .voice-toolbar .segmented {
-      width: min(100%, 430px);
+      display: inline-flex;
+      width: auto;
+      max-width: 100%;
+    }
+
+    .voice-toolbar .segmented button {
+      padding: 0 16px;
+      white-space: nowrap;
     }
 
     .voice-grid {
@@ -2085,7 +2113,7 @@
               <section class="panel" aria-labelledby="directionHeading">
                 <div class="panel-heading">
                   <h2 id="directionHeading">翻译方向</h2>
-                  <span class="panel-note">中英互译</span>
+                  <span class="panel-note">多语互译 · 中/英/日/韩/俄</span>
                 </div>
                 <div class="segmented" role="group" aria-label="选择翻译方向">
                   <button type="button" data-direction="both" aria-pressed="true">双向翻译</button>
@@ -2097,8 +2125,11 @@
                   <label>
                     <span class="field-label">我方语言</span>
                     <select class="select-field" id="myLanguage" aria-label="我方语言">
-                      <option value="中文">中文</option>
+                      <option value="中文" selected>中文</option>
                       <option value="英语">英语</option>
+                      <option value="日语">日语</option>
+                      <option value="韩语">韩语</option>
+                      <option value="俄语">俄语</option>
                     </select>
                   </label>
                   <button class="swap-button" type="button" id="swapLanguages" aria-label="交换两种语言">
@@ -2109,6 +2140,9 @@
                     <select class="select-field" id="otherLanguage" aria-label="对方语言">
                       <option value="英语" selected>英语</option>
                       <option value="中文">中文</option>
+                      <option value="日语">日语</option>
+                      <option value="韩语">韩语</option>
+                      <option value="俄语">俄语</option>
                     </select>
                   </label>
                 </div>
@@ -2305,14 +2339,14 @@
 
           <div class="voice-toolbar">
             <div>
-              <p class="eyebrow">可用音色</p>
-              <div class="segmented" role="group" aria-label="筛选音色">
-                <button type="button" data-filter="all" aria-pressed="true">全部</button>
-                <button type="button" data-filter="zh" aria-pressed="false">中文</button>
-                <button type="button" data-filter="en" aria-pressed="false">English</button>
+              <p class="eyebrow">按语言绑定输出音色</p>
+              <div class="segmented" role="group" aria-label="选择语言音色">
+                <button type="button" data-filter="zh" aria-pressed="true">中文</button>
+                <button type="button" data-filter="en" aria-pressed="false">英语</button>
+                <button type="button" data-filter="multi" aria-pressed="false">日 / 韩 / 俄</button>
               </div>
             </div>
-            <span class="panel-note">Apache 2.0 · 均可离线使用</span>
+            <span class="panel-note" style="display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:rgba(0,113,236,0.09);color:#0062ce;font-weight:600;">提示：译成哪种语言，就自动使用对应组绑定的音色播报</span>
           </div>
 
           <div class="voice-grid" id="voiceGrid">

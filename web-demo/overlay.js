@@ -10,6 +10,13 @@
   let pollBusy = false;
   let dragging = false;
   let resizing = null;
+  let lastSettingsKey = null;
+  let lastOpponentKey = null;
+  let lastSelfKey = null;
+  let fitRafId = 0;
+  let hitRegionsRafId = 0;
+  let lastHitRegionsKey = null;
+  let hitRegionsDirty = false;
 
   async function waitForApi() {
     const parameters = new URLSearchParams(location.hash.replace(/^#/, ""));
@@ -64,17 +71,39 @@
   }
 
   function fitCaptionText() {
-    const base = Math.max(10, Math.min(32, Number(state?.settings?.font_size || 15)));
-    const root = document.documentElement;
-    root.style.setProperty("--caption-size", `${base}px`);
-    window.requestAnimationFrame(() => {
-      let size = base;
-      const surfaces = $$(".caption-body");
+    if (fitRafId) {
+      window.cancelAnimationFrame(fitRafId);
+    }
+    fitRafId = window.requestAnimationFrame(() => {
+      fitRafId = 0;
+      const base = Math.max(10, Math.min(32, Number(state?.settings?.font_size || 15)));
+      const root = document.documentElement;
+      const surfaces = $$(".caption-body:not(.will-hide)").filter(
+        (element) => !element.closest(".will-hide")
+      );
+      root.style.setProperty("--caption-size", `${base}px`);
+      if (!surfaces.length) return;
       const fits = () =>
         surfaces.every((element) => element.scrollHeight <= element.clientHeight + 1);
-      while (size > 10 && !fits()) {
-        size -= 1;
-        root.style.setProperty("--caption-size", `${size}px`);
+      if (fits()) return;
+
+      let lo = 10;
+      let hi = base - 1;
+      let best = 10;
+      let applied = base;
+      while (lo <= hi) {
+        const mid = (lo + hi) >> 1;
+        root.style.setProperty("--caption-size", `${mid}px`);
+        applied = mid;
+        if (fits()) {
+          best = mid;
+          lo = mid + 1;
+        } else {
+          hi = mid - 1;
+        }
+      }
+      if (applied !== best) {
+        root.style.setProperty("--caption-size", `${best}px`);
       }
     });
   }
@@ -105,61 +134,131 @@
   }
 
   function renderOverlay(data) {
+    if (!data) return;
     state = data;
     const settings = data.settings || {};
-    const root = document.documentElement;
-    const bg = hexToRgb(settings.background || "#141518");
-    const fg = hexToRgb(settings.font_color || "#ffffff");
-    root.style.setProperty("--bg-opacity", String(settings.opacity ?? 0.92));
-    root.style.setProperty("--font-rgb", fg.join(", "));
-    root.style.setProperty("--font-opacity", String(settings.font_opacity ?? 1));
-    root.style.setProperty("--caption-font", settings.font_family || "Microsoft YaHei UI");
-    root.style.setProperty("--caption-weight", settings.font_weight === "bold" ? "700" : "400");
-    root.style.setProperty("--caption-size", `${Number(settings.font_size || 15)}px`);
-    const surface = $("#overlaySurface");
-    if (surface) {
-      surface.style.backgroundColor = `rgba(${bg.join(", ")}, ${settings.opacity ?? 0.92})`;
-    }
+    const background = settings.background || "#141518";
+    const fontColor = settings.font_color || "#ffffff";
+    const opacity = settings.opacity ?? 0.92;
+    const fontOpacity = settings.font_opacity ?? 1;
+    const fontFamily = settings.font_family || "Microsoft YaHei UI";
+    const fontWeight = settings.font_weight === "bold" ? "700" : "400";
+    const fontSize = Number(settings.font_size || 15);
     const mode = settings.display_mode || "both";
-    document.body.dataset.mode = mode;
-    document.body.classList.toggle(
-      "translation-only",
-      Boolean(settings.opponent_translation_only)
-    );
-    $("#opponentCaption").classList.toggle("will-hide", mode === "self");
-    $("#selfCaption").classList.toggle("will-hide", mode === "opponent");
-    $("#opponentBody").replaceChildren(
-      captionContent(data.opponentOriginal, data.opponentTranslated || data.opponentText)
-    );
-    $("#selfBody").replaceChildren(
-      captionContent(data.selfOriginal, data.selfTranslated || data.selfText)
-    );
-    fitCaptionText();
-    reportHitRegions();
+    const translationOnly = Boolean(settings.opponent_translation_only);
+
+    const settingsKey = JSON.stringify([
+      background,
+      fontColor,
+      opacity,
+      fontOpacity,
+      fontFamily,
+      fontWeight,
+      fontSize,
+      mode,
+      translationOnly,
+      settings.width || 0,
+      settings.height || 0,
+    ]);
+
+    let changed = false;
+    if (settingsKey !== lastSettingsKey) {
+      lastSettingsKey = settingsKey;
+      changed = true;
+      const root = document.documentElement;
+      const bg = hexToRgb(background);
+      const fg = hexToRgb(fontColor);
+      root.style.setProperty("--bg-opacity", String(opacity));
+      root.style.setProperty("--font-rgb", fg.join(", "));
+      root.style.setProperty("--font-opacity", String(fontOpacity));
+      root.style.setProperty("--caption-font", fontFamily);
+      root.style.setProperty("--caption-weight", fontWeight);
+      root.style.setProperty("--caption-size", `${fontSize}px`);
+      const surface = $("#overlaySurface");
+      if (surface) {
+        surface.style.backgroundColor = `rgba(${bg.join(", ")}, ${opacity})`;
+      }
+      document.body.dataset.mode = mode;
+      document.body.classList.toggle("translation-only", translationOnly);
+      $("#opponentCaption")?.classList.toggle("will-hide", mode === "self");
+      $("#selfCaption")?.classList.toggle("will-hide", mode === "opponent");
+    }
+
+    const opponentOriginal = String(data.opponentOriginal || "").trim();
+    const opponentTranslated = String(
+      data.opponentTranslated || data.opponentText || ""
+    ).trim();
+    const opponentKey = `${opponentOriginal}\u0000${opponentTranslated}`;
+    if (opponentKey !== lastOpponentKey) {
+      lastOpponentKey = opponentKey;
+      changed = true;
+      $("#opponentBody")?.replaceChildren(
+        captionContent(opponentOriginal, opponentTranslated)
+      );
+    }
+
+    const selfOriginal = String(data.selfOriginal || "").trim();
+    const selfTranslated = String(
+      data.selfTranslated || data.selfText || ""
+    ).trim();
+    const selfKey = `${selfOriginal}\u0000${selfTranslated}`;
+    if (selfKey !== lastSelfKey) {
+      lastSelfKey = selfKey;
+      changed = true;
+      $("#selfBody")?.replaceChildren(
+        captionContent(selfOriginal, selfTranslated)
+      );
+    }
+
+    if (changed) {
+      fitCaptionText();
+      reportHitRegions();
+    }
   }
 
   function reportHitRegions() {
     if ((!api && !httpBase) || !$("#overlaySurface")) return;
-    const regions = [
-      $("#dragHandle"),
-      $("#overlaySettingsButton"),
-      ...$$(".resize-handle"),
-    ]
-      .filter(Boolean)
-      .map((element) => {
-        const rect = element.getBoundingClientRect();
-        return {
-          x: rect.x,
-          y: rect.y,
-          width: rect.width,
-          height: rect.height,
-        };
+    if (hitRegionsRafId) {
+      window.cancelAnimationFrame(hitRegionsRafId);
+    }
+    hitRegionsRafId = window.requestAnimationFrame(() => {
+      hitRegionsRafId = 0;
+      if ((!api && !httpBase) || !$("#overlaySurface")) return;
+      if (window.innerWidth <= 0 || window.innerHeight <= 0) return;
+      const regions = [
+        $("#dragHandle"),
+        $("#overlaySettingsButton"),
+        ...$$(".resize-handle"),
+      ]
+        .filter(Boolean)
+        .map((element) => {
+          const rect = element.getBoundingClientRect();
+          return {
+            x: Math.round(rect.x * 100) / 100,
+            y: Math.round(rect.y * 100) / 100,
+            width: Math.round(rect.width * 100) / 100,
+            height: Math.round(rect.height * 100) / 100,
+          };
+        });
+      const payload = {
+        regions,
+        width: window.innerWidth,
+        height: window.innerHeight,
+      };
+      const key = JSON.stringify(payload);
+      if (key === lastHitRegionsKey && !hitRegionsDirty) return;
+      lastHitRegionsKey = key;
+      command("set_hit_regions", payload, false).then((result) => {
+        if (result?.ok === false) {
+          if (lastHitRegionsKey === key) {
+            lastHitRegionsKey = null;
+            hitRegionsDirty = true;
+          }
+        } else if (lastHitRegionsKey === key) {
+          hitRegionsDirty = false;
+        }
       });
-    command(
-      "set_hit_regions",
-      { regions, width: window.innerWidth, height: window.innerHeight },
-      false
-    );
+    });
   }
 
   function bindOverlay() {
@@ -218,7 +317,10 @@
     $("#overlaySettingsButton").addEventListener("click", () =>
       command("open_settings")
     );
-    window.addEventListener("resize", reportHitRegions);
+    window.addEventListener("resize", () => {
+      fitCaptionText();
+      reportHitRegions();
+    });
   }
 
   let settingTimers = new Map();
@@ -368,8 +470,12 @@
       const data = httpBase
         ? await fetch(`${httpBase}/overlay/state`).then((response) => response.json())
         : await api.get_overlay_state();
+      if (!data) return;
       state = data;
-      if ($("#overlaySurface")) renderOverlay(data);
+      if ($("#overlaySurface")) {
+        renderOverlay(data);
+        if (hitRegionsDirty) reportHitRegions();
+      }
       if ($("#displayMode")) syncSettings(data.settings || {});
     } catch (_) {
       // The bridge can be between page navigation and API injection.
