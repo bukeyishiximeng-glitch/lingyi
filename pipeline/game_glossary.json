@@ -1,0 +1,1841 @@
+{
+  "version": 1,
+  "entries": [
+    {
+      "category": "general",
+      "from_code": "en",
+      "to_code": "zh",
+      "source": "hold on",
+      "target": "等一下",
+      "note": "暂缓行动"
+    },
+    {
+      "category": "general",
+      "from_code": "en",
+      "to_code": "zh",
+      "source": "wait",
+      "target": "等等",
+      "note": "等待队友"
+    },
+    {
+      "category": "general",
+      "from_code": "en",
+      "to_code": "zh",
+      "source": "wait for me",
+      "target": "等我一下",
+      "note": "汇合前等待"
+    },
+    {
+      "category": "general",
+      "from_code": "en",
+      "to_code": "zh",
+      "source": "nice try",
+      "target": "打得不错",
+      "note": "鼓励队友"
+    },
+    {
+      "category": "general",
+      "from_code": "en",
+      "to_code": "zh",
+      "source": "good job",
+      "target": "干得好",
+      "note": "称赞配合"
+    },
+    {
+      "category": "general",
+      "from_code": "en",
+      "to_code": "zh",
+      "source": "good game",
+      "target": "打得好",
+      "note": "赛后致意"
+    },
+    {
+      "category": "general",
+      "from_code": "en",
+      "to_code": "zh",
+      "source": "follow me",
+      "target": "跟我来",
+      "note": "带队行动"
+    },
+    {
+      "category": "general",
+      "from_code": "en",
+      "to_code": "zh",
+      "source": "fall back",
+      "target": "撤退",
+      "note": "战术回撤"
+    },
+    {
+      "category": "general",
+      "from_code": "en",
+      "to_code": "zh",
+      "source": "retreat",
+      "target": "撤退",
+      "note": "脱离交战"
+    },
+    {
+      "category": "general",
+      "from_code": "en",
+      "to_code": "zh",
+      "source": "ready",
+      "target": "准备好了",
+      "note": "就绪报备"
+    },
+    {
+      "category": "general",
+      "from_code": "en",
+      "to_code": "zh",
+      "source": "my bad",
+      "target": "我的锅",
+      "note": "失误致歉"
+    },
+    {
+      "category": "general",
+      "from_code": "en",
+      "to_code": "zh",
+      "source": "no problem",
+      "target": "没问题",
+      "note": "回应队友"
+    },
+    {
+      "category": "general",
+      "from_code": "en",
+      "to_code": "zh",
+      "source": "thanks",
+      "target": "谢谢",
+      "note": "感谢支援"
+    },
+    {
+      "category": "general",
+      "from_code": "en",
+      "to_code": "zh",
+      "source": "help",
+      "target": "救一下",
+      "note": "请求支援"
+    },
+    {
+      "category": "general",
+      "from_code": "en",
+      "to_code": "zh",
+      "source": "help me",
+      "target": "帮我一下",
+      "note": "呼叫救援"
+    },
+    {
+      "category": "general",
+      "from_code": "en",
+      "to_code": "zh",
+      "source": "behind you",
+      "target": "在你后面",
+      "note": "背后警报"
+    },
+    {
+      "category": "general",
+      "from_code": "en",
+      "to_code": "zh",
+      "source": "watch out",
+      "target": "小心",
+      "note": "危险提醒"
+    },
+    {
+      "category": "general",
+      "from_code": "en",
+      "to_code": "zh",
+      "source": "on my way",
+      "target": "正在赶过去",
+      "note": "支援途中"
+    },
+    {
+      "category": "general",
+      "from_code": "en",
+      "to_code": "zh",
+      "source": "hurry up",
+      "target": "快点",
+      "note": "催促节奏"
+    },
+    {
+      "category": "general",
+      "from_code": "en",
+      "to_code": "zh",
+      "source": "stay together",
+      "target": "抱团别散",
+      "note": "保持阵型"
+    },
+    {
+      "category": "general",
+      "from_code": "en",
+      "to_code": "zh",
+      "source": "don't peek",
+      "target": "别探头",
+      "note": "避免白给"
+    },
+    {
+      "category": "general",
+      "from_code": "en",
+      "to_code": "zh",
+      "source": "we win",
+      "target": "这把稳了",
+      "note": "确立胜势"
+    },
+    {
+      "category": "general",
+      "from_code": "en",
+      "to_code": "zh",
+      "source": "be careful",
+      "target": "小心点",
+      "note": "谨慎推进"
+    },
+    {
+      "category": "general",
+      "from_code": "en",
+      "to_code": "zh",
+      "source": "let's go",
+      "target": "走起",
+      "note": "发起行动"
+    },
+    {
+      "category": "fps",
+      "from_code": "en",
+      "to_code": "zh",
+      "source": "cover left",
+      "target": "架住左边",
+      "note": "左翼掩护"
+    },
+    {
+      "category": "fps",
+      "from_code": "en",
+      "to_code": "zh",
+      "source": "cover right",
+      "target": "架住右边",
+      "note": "右翼掩护"
+    },
+    {
+      "category": "fps",
+      "from_code": "en",
+      "to_code": "zh",
+      "source": "cover me",
+      "target": "掩护我",
+      "note": "火力掩护"
+    },
+    {
+      "category": "fps",
+      "from_code": "en",
+      "to_code": "zh",
+      "source": "push A site",
+      "target": "强攻A包点",
+      "note": "进攻A区包点"
+    },
+    {
+      "category": "fps",
+      "from_code": "en",
+      "to_code": "zh",
+      "source": "push B site",
+      "target": "强攻B包点",
+      "note": "进攻B区包点"
+    },
+    {
+      "category": "fps",
+      "from_code": "en",
+      "to_code": "zh",
+      "source": "push A",
+      "target": "进攻A点",
+      "note": "A区推进"
+    },
+    {
+      "category": "fps",
+      "from_code": "en",
+      "to_code": "zh",
+      "source": "push B",
+      "target": "进攻B点",
+      "note": "B区推进"
+    },
+    {
+      "category": "fps",
+      "from_code": "en",
+      "to_code": "zh",
+      "source": "rush A",
+      "target": "快攻A点",
+      "note": "高速冲A"
+    },
+    {
+      "category": "fps",
+      "from_code": "en",
+      "to_code": "zh",
+      "source": "rush B",
+      "target": "快攻B点",
+      "note": "高速冲B"
+    },
+    {
+      "category": "fps",
+      "from_code": "en",
+      "to_code": "zh",
+      "source": "plant the bomb",
+      "target": "下包",
+      "note": "安放炸弹"
+    },
+    {
+      "category": "fps",
+      "from_code": "en",
+      "to_code": "zh",
+      "source": "defuse",
+      "target": "拆包",
+      "note": "拆除炸弹"
+    },
+    {
+      "category": "fps",
+      "from_code": "en",
+      "to_code": "zh",
+      "source": "eco round",
+      "target": "经济局",
+      "note": "存钱回合"
+    },
+    {
+      "category": "fps",
+      "from_code": "en",
+      "to_code": "zh",
+      "source": "eco",
+      "target": "存钱局",
+      "note": "经济控枪"
+    },
+    {
+      "category": "fps",
+      "from_code": "en",
+      "to_code": "zh",
+      "source": "full buy",
+      "target": "全甲全枪",
+      "note": "全装起枪"
+    },
+    {
+      "category": "fps",
+      "from_code": "en",
+      "to_code": "zh",
+      "source": "save",
+      "target": "保枪",
+      "note": "保留装备"
+    },
+    {
+      "category": "fps",
+      "from_code": "en",
+      "to_code": "zh",
+      "source": "one shot",
+      "target": "大残",
+      "note": "一枪可收"
+    },
+    {
+      "category": "fps",
+      "from_code": "en",
+      "to_code": "zh",
+      "source": "low hp",
+      "target": "残血",
+      "note": "目标低血量"
+    },
+    {
+      "category": "fps",
+      "from_code": "en",
+      "to_code": "zh",
+      "source": "reloading",
+      "target": "换弹中",
+      "note": "装弹报备"
+    },
+    {
+      "category": "fps",
+      "from_code": "en",
+      "to_code": "zh",
+      "source": "flashbang",
+      "target": "闪光弹",
+      "note": "致盲道具"
+    },
+    {
+      "category": "fps",
+      "from_code": "en",
+      "to_code": "zh",
+      "source": "flash",
+      "target": "闪光弹",
+      "note": "道具闪光"
+    },
+    {
+      "category": "fps",
+      "from_code": "en",
+      "to_code": "zh",
+      "source": "smoke",
+      "target": "封烟",
+      "note": "烟雾弹遮挡"
+    },
+    {
+      "category": "fps",
+      "from_code": "en",
+      "to_code": "zh",
+      "source": "molly",
+      "target": "燃烧瓶",
+      "note": "火瓶清点"
+    },
+    {
+      "category": "fps",
+      "from_code": "en",
+      "to_code": "zh",
+      "source": "enemy spotted",
+      "target": "发现敌人",
+      "note": "敌情通报"
+    },
+    {
+      "category": "fps",
+      "from_code": "en",
+      "to_code": "zh",
+      "source": "rotate",
+      "target": "转点",
+      "note": "切换进攻或防守点"
+    },
+    {
+      "category": "fps",
+      "from_code": "en",
+      "to_code": "zh",
+      "source": "flank",
+      "target": "绕后",
+      "note": "侧翼偷袭"
+    },
+    {
+      "category": "fps",
+      "from_code": "en",
+      "to_code": "zh",
+      "source": "trade",
+      "target": "补枪",
+      "note": "同步换人头"
+    },
+    {
+      "category": "fps",
+      "from_code": "en",
+      "to_code": "zh",
+      "source": "clutch",
+      "target": "残局拿下",
+      "note": "少打多翻盘"
+    },
+    {
+      "category": "fps",
+      "from_code": "en",
+      "to_code": "zh",
+      "source": "ace",
+      "target": "五杀清场",
+      "note": "单人团灭对手"
+    },
+    {
+      "category": "fps",
+      "from_code": "en",
+      "to_code": "zh",
+      "source": "peek",
+      "target": "探头对枪",
+      "note": "拉出去瞄点"
+    },
+    {
+      "category": "fps",
+      "from_code": "en",
+      "to_code": "zh",
+      "source": "hold angle",
+      "target": "架枪",
+      "note": "卡住枪线"
+    },
+    {
+      "category": "fps",
+      "from_code": "en",
+      "to_code": "zh",
+      "source": "spike down",
+      "target": "包掉了",
+      "note": "爆能器掉落"
+    },
+    {
+      "category": "fps",
+      "from_code": "en",
+      "to_code": "zh",
+      "source": "drop me",
+      "target": "给我发把枪",
+      "note": "请求队友发枪"
+    },
+    {
+      "category": "moba",
+      "from_code": "en",
+      "to_code": "zh",
+      "source": "gank",
+      "target": "抓人",
+      "note": "游走包夹"
+    },
+    {
+      "category": "moba",
+      "from_code": "en",
+      "to_code": "zh",
+      "source": "top",
+      "target": "上路",
+      "note": "上单路线"
+    },
+    {
+      "category": "moba",
+      "from_code": "en",
+      "to_code": "zh",
+      "source": "mid",
+      "target": "中路",
+      "note": "中单路线"
+    },
+    {
+      "category": "moba",
+      "from_code": "en",
+      "to_code": "zh",
+      "source": "bot",
+      "target": "下路",
+      "note": "双人路"
+    },
+    {
+      "category": "moba",
+      "from_code": "en",
+      "to_code": "zh",
+      "source": "jungle",
+      "target": "打野",
+      "note": "野区位置"
+    },
+    {
+      "category": "moba",
+      "from_code": "en",
+      "to_code": "zh",
+      "source": "missing",
+      "target": "人不见了",
+      "note": "对线敌人消失"
+    },
+    {
+      "category": "moba",
+      "from_code": "en",
+      "to_code": "zh",
+      "source": "SS",
+      "target": "敌人消失",
+      "note": "线上失踪报点"
+    },
+    {
+      "category": "moba",
+      "from_code": "en",
+      "to_code": "zh",
+      "source": "push tower",
+      "target": "推塔",
+      "note": "集火防御塔"
+    },
+    {
+      "category": "moba",
+      "from_code": "en",
+      "to_code": "zh",
+      "source": "baron",
+      "target": "大龙",
+      "note": "纳什男爵"
+    },
+    {
+      "category": "moba",
+      "from_code": "en",
+      "to_code": "zh",
+      "source": "dragon",
+      "target": "小龙",
+      "note": "元素亚龙"
+    },
+    {
+      "category": "moba",
+      "from_code": "en",
+      "to_code": "zh",
+      "source": "recall",
+      "target": "回城",
+      "note": "返泉补给"
+    },
+    {
+      "category": "moba",
+      "from_code": "en",
+      "to_code": "zh",
+      "source": "back",
+      "target": "快撤",
+      "note": "提醒后撤"
+    },
+    {
+      "category": "moba",
+      "from_code": "en",
+      "to_code": "zh",
+      "source": "all in",
+      "target": "全员一波",
+      "note": "梭哈开团"
+    },
+    {
+      "category": "moba",
+      "from_code": "en",
+      "to_code": "zh",
+      "source": "ward",
+      "target": "插眼",
+      "note": "布置视野"
+    },
+    {
+      "category": "moba",
+      "from_code": "en",
+      "to_code": "zh",
+      "source": "no flash",
+      "target": "没闪现",
+      "note": "召唤师技能冷却"
+    },
+    {
+      "category": "moba",
+      "from_code": "en",
+      "to_code": "zh",
+      "source": "no ult",
+      "target": "没大招",
+      "note": "终极技能冷却"
+    },
+    {
+      "category": "moba",
+      "from_code": "en",
+      "to_code": "zh",
+      "source": "split push",
+      "target": "单带分推",
+      "note": "边路牵制推塔"
+    },
+    {
+      "category": "moba",
+      "from_code": "en",
+      "to_code": "zh",
+      "source": "team fight",
+      "target": "打团",
+      "note": "正面团战"
+    },
+    {
+      "category": "moba",
+      "from_code": "en",
+      "to_code": "zh",
+      "source": "bait",
+      "target": "勾引",
+      "note": "诱敌深入"
+    },
+    {
+      "category": "moba",
+      "from_code": "en",
+      "to_code": "zh",
+      "source": "peel",
+      "target": "保后排",
+      "note": "保护核心输出"
+    },
+    {
+      "category": "moba",
+      "from_code": "en",
+      "to_code": "zh",
+      "source": "focus carry",
+      "target": "集火输出",
+      "note": "优先秒杀核心"
+    },
+    {
+      "category": "moba",
+      "from_code": "en",
+      "to_code": "zh",
+      "source": "freeze wave",
+      "target": "控线",
+      "note": "控制兵线位置"
+    },
+    {
+      "category": "moba",
+      "from_code": "en",
+      "to_code": "zh",
+      "source": "push wave",
+      "target": "推线",
+      "note": "快速清兵"
+    },
+    {
+      "category": "moba",
+      "from_code": "en",
+      "to_code": "zh",
+      "source": "no tp",
+      "target": "没传送",
+      "note": "传送技能冷却"
+    },
+    {
+      "category": "general",
+      "from_code": "zh",
+      "to_code": "en",
+      "source": "等一下",
+      "target": "hold on",
+      "note": "暂缓行动"
+    },
+    {
+      "category": "general",
+      "from_code": "zh",
+      "to_code": "en",
+      "source": "等我一下",
+      "target": "wait for me",
+      "note": "请求等待"
+    },
+    {
+      "category": "general",
+      "from_code": "zh",
+      "to_code": "en",
+      "source": "跟我来",
+      "target": "follow me",
+      "note": "带队前进"
+    },
+    {
+      "category": "general",
+      "from_code": "zh",
+      "to_code": "en",
+      "source": "撤退",
+      "target": "fall back",
+      "note": "战术回撤"
+    },
+    {
+      "category": "general",
+      "from_code": "zh",
+      "to_code": "en",
+      "source": "快撤",
+      "target": "back off",
+      "note": "立刻后退"
+    },
+    {
+      "category": "general",
+      "from_code": "zh",
+      "to_code": "en",
+      "source": "我的锅",
+      "target": "my bad",
+      "note": "失误致歉"
+    },
+    {
+      "category": "general",
+      "from_code": "zh",
+      "to_code": "en",
+      "source": "没问题",
+      "target": "no problem",
+      "note": "回应队友"
+    },
+    {
+      "category": "general",
+      "from_code": "zh",
+      "to_code": "en",
+      "source": "救一下",
+      "target": "help me",
+      "note": "请求支援"
+    },
+    {
+      "category": "general",
+      "from_code": "zh",
+      "to_code": "en",
+      "source": "在你后面",
+      "target": "behind you",
+      "note": "背后警报"
+    },
+    {
+      "category": "general",
+      "from_code": "zh",
+      "to_code": "en",
+      "source": "小心",
+      "target": "watch out",
+      "note": "危险提醒"
+    },
+    {
+      "category": "general",
+      "from_code": "zh",
+      "to_code": "en",
+      "source": "正在赶过去",
+      "target": "on my way",
+      "note": "支援途中"
+    },
+    {
+      "category": "general",
+      "from_code": "zh",
+      "to_code": "en",
+      "source": "抱团别散",
+      "target": "stay together",
+      "note": "保持阵型"
+    },
+    {
+      "category": "general",
+      "from_code": "zh",
+      "to_code": "en",
+      "source": "别探头",
+      "target": "don't peek",
+      "note": "避免白给"
+    },
+    {
+      "category": "general",
+      "from_code": "zh",
+      "to_code": "en",
+      "source": "打得不错",
+      "target": "nice try",
+      "note": "鼓励队友"
+    },
+    {
+      "category": "general",
+      "from_code": "zh",
+      "to_code": "en",
+      "source": "准备好了",
+      "target": "ready",
+      "note": "就绪报备"
+    },
+    {
+      "category": "fps",
+      "from_code": "zh",
+      "to_code": "en",
+      "source": "架住左边",
+      "target": "cover left",
+      "note": "左翼掩护"
+    },
+    {
+      "category": "fps",
+      "from_code": "zh",
+      "to_code": "en",
+      "source": "架住右边",
+      "target": "cover right",
+      "note": "右翼掩护"
+    },
+    {
+      "category": "fps",
+      "from_code": "zh",
+      "to_code": "en",
+      "source": "掩护我",
+      "target": "cover me",
+      "note": "火力掩护"
+    },
+    {
+      "category": "fps",
+      "from_code": "zh",
+      "to_code": "en",
+      "source": "进攻A点",
+      "target": "push A",
+      "note": "A区推进"
+    },
+    {
+      "category": "fps",
+      "from_code": "zh",
+      "to_code": "en",
+      "source": "进攻B点",
+      "target": "push B",
+      "note": "B区推进"
+    },
+    {
+      "category": "fps",
+      "from_code": "zh",
+      "to_code": "en",
+      "source": "强攻B包点",
+      "target": "push B site",
+      "note": "进攻B包点"
+    },
+    {
+      "category": "fps",
+      "from_code": "zh",
+      "to_code": "en",
+      "source": "下包",
+      "target": "plant the bomb",
+      "note": "安放炸弹"
+    },
+    {
+      "category": "fps",
+      "from_code": "zh",
+      "to_code": "en",
+      "source": "拆包",
+      "target": "defuse",
+      "note": "拆除炸弹"
+    },
+    {
+      "category": "fps",
+      "from_code": "zh",
+      "to_code": "en",
+      "source": "经济局",
+      "target": "eco round",
+      "note": "存钱回合"
+    },
+    {
+      "category": "fps",
+      "from_code": "zh",
+      "to_code": "en",
+      "source": "全甲全枪",
+      "target": "full buy",
+      "note": "全装起枪"
+    },
+    {
+      "category": "fps",
+      "from_code": "zh",
+      "to_code": "en",
+      "source": "保枪",
+      "target": "save",
+      "note": "保留装备"
+    },
+    {
+      "category": "fps",
+      "from_code": "zh",
+      "to_code": "en",
+      "source": "大残",
+      "target": "one shot",
+      "note": "一枪可收"
+    },
+    {
+      "category": "fps",
+      "from_code": "zh",
+      "to_code": "en",
+      "source": "残血",
+      "target": "low hp",
+      "note": "低血量报点"
+    },
+    {
+      "category": "fps",
+      "from_code": "zh",
+      "to_code": "en",
+      "source": "换弹中",
+      "target": "reloading",
+      "note": "装弹报备"
+    },
+    {
+      "category": "fps",
+      "from_code": "zh",
+      "to_code": "en",
+      "source": "封烟",
+      "target": "smoke",
+      "note": "烟雾弹遮挡"
+    },
+    {
+      "category": "fps",
+      "from_code": "zh",
+      "to_code": "en",
+      "source": "转点",
+      "target": "rotate",
+      "note": "切换攻防点"
+    },
+    {
+      "category": "fps",
+      "from_code": "zh",
+      "to_code": "en",
+      "source": "绕后",
+      "target": "flank",
+      "note": "侧翼偷袭"
+    },
+    {
+      "category": "fps",
+      "from_code": "zh",
+      "to_code": "en",
+      "source": "补枪",
+      "target": "trade",
+      "note": "同步换人头"
+    },
+    {
+      "category": "fps",
+      "from_code": "zh",
+      "to_code": "en",
+      "source": "架枪",
+      "target": "hold angle",
+      "note": "卡住枪线"
+    },
+    {
+      "category": "fps",
+      "from_code": "zh",
+      "to_code": "en",
+      "source": "给我发把枪",
+      "target": "drop me",
+      "note": "请求发枪"
+    },
+    {
+      "category": "moba",
+      "from_code": "zh",
+      "to_code": "en",
+      "source": "来抓人",
+      "target": "come gank",
+      "note": "呼叫游走包夹"
+    },
+    {
+      "category": "moba",
+      "from_code": "zh",
+      "to_code": "en",
+      "source": "人不见了",
+      "target": "enemy missing",
+      "note": "对线敌人消失"
+    },
+    {
+      "category": "moba",
+      "from_code": "zh",
+      "to_code": "en",
+      "source": "推塔",
+      "target": "push tower",
+      "note": "集火防御塔"
+    },
+    {
+      "category": "moba",
+      "from_code": "zh",
+      "to_code": "en",
+      "source": "打大龙",
+      "target": "do baron",
+      "note": "集结打纳什男爵"
+    },
+    {
+      "category": "moba",
+      "from_code": "zh",
+      "to_code": "en",
+      "source": "打小龙",
+      "target": "do dragon",
+      "note": "集结打元素龙"
+    },
+    {
+      "category": "moba",
+      "from_code": "zh",
+      "to_code": "en",
+      "source": "回城",
+      "target": "recall",
+      "note": "返泉补给"
+    },
+    {
+      "category": "moba",
+      "from_code": "zh",
+      "to_code": "en",
+      "source": "插眼",
+      "target": "ward here",
+      "note": "布置视野"
+    },
+    {
+      "category": "moba",
+      "from_code": "zh",
+      "to_code": "en",
+      "source": "没闪现",
+      "target": "no flash",
+      "note": "闪现冷却"
+    },
+    {
+      "category": "moba",
+      "from_code": "zh",
+      "to_code": "en",
+      "source": "没大招",
+      "target": "no ult",
+      "note": "大招冷却"
+    },
+    {
+      "category": "moba",
+      "from_code": "zh",
+      "to_code": "en",
+      "source": "打团",
+      "target": "team fight",
+      "note": "正面团战"
+    },
+    {
+      "category": "moba",
+      "from_code": "zh",
+      "to_code": "en",
+      "source": "单带分推",
+      "target": "split push",
+      "note": "边路牵制"
+    },
+    {
+      "category": "moba",
+      "from_code": "zh",
+      "to_code": "en",
+      "source": "保后排",
+      "target": "peel for carry",
+      "note": "保护核心输出"
+    },
+    {
+      "category": "moba",
+      "from_code": "zh",
+      "to_code": "en",
+      "source": "集火输出",
+      "target": "focus carry",
+      "note": "优先秒杀输出位"
+    },
+    {
+      "category": "moba",
+      "from_code": "zh",
+      "to_code": "en",
+      "source": "控线",
+      "target": "freeze wave",
+      "note": "控制兵线"
+    },
+    {
+      "category": "fps",
+      "from_code": "ja",
+      "to_code": "zh",
+      "source": "カバー",
+      "target": "掩护",
+      "note": "日语火力掩护"
+    },
+    {
+      "category": "fps",
+      "from_code": "ja",
+      "to_code": "zh",
+      "source": "リロード中",
+      "target": "正在换弹",
+      "note": "日语装弹状态"
+    },
+    {
+      "category": "fps",
+      "from_code": "ja",
+      "to_code": "zh",
+      "source": "リロード",
+      "target": "换弹",
+      "note": "日语装弹报备"
+    },
+    {
+      "category": "general",
+      "from_code": "ja",
+      "to_code": "zh",
+      "source": "右",
+      "target": "右边",
+      "note": "日语右侧短报点（仅整句）",
+      "exact_only": true
+    },
+    {
+      "category": "general",
+      "from_code": "ja",
+      "to_code": "zh",
+      "source": "左",
+      "target": "左边",
+      "note": "日语左侧短报点（仅整句）",
+      "exact_only": true
+    },
+    {
+      "category": "general",
+      "from_code": "ja",
+      "to_code": "zh",
+      "source": "右側",
+      "target": "右边",
+      "note": "日语右侧报点"
+    },
+    {
+      "category": "general",
+      "from_code": "ja",
+      "to_code": "zh",
+      "source": "左側",
+      "target": "左边",
+      "note": "日语左侧报点"
+    },
+    {
+      "category": "general",
+      "from_code": "ja",
+      "to_code": "zh",
+      "source": "後ろ",
+      "target": "背后",
+      "note": "日语后方提醒"
+    },
+    {
+      "category": "general",
+      "from_code": "ja",
+      "to_code": "zh",
+      "source": "ナイス",
+      "target": "打得好",
+      "note": "日语称赞"
+    },
+    {
+      "category": "general",
+      "from_code": "ja",
+      "to_code": "zh",
+      "source": "待って",
+      "target": "等一下",
+      "note": "日语等待提醒"
+    },
+    {
+      "category": "fps",
+      "from_code": "ja",
+      "to_code": "zh",
+      "source": "敵",
+      "target": "敌人",
+      "note": "日语敌情短报点（仅整句）",
+      "exact_only": true
+    },
+    {
+      "category": "fps",
+      "from_code": "ja",
+      "to_code": "zh",
+      "source": "敵発見",
+      "target": "发现敌人",
+      "note": "日语发现敌人"
+    },
+    {
+      "category": "fps",
+      "from_code": "ja",
+      "to_code": "zh",
+      "source": "敵いる",
+      "target": "有敌人",
+      "note": "日语敌情提醒"
+    },
+    {
+      "category": "fps",
+      "from_code": "ja",
+      "to_code": "zh",
+      "source": "ロー",
+      "target": "残血",
+      "note": "日语低血量"
+    },
+    {
+      "category": "moba",
+      "from_code": "ja",
+      "to_code": "zh",
+      "source": "ウルト",
+      "target": "大招",
+      "note": "日语终极技能"
+    },
+    {
+      "category": "fps",
+      "from_code": "ja",
+      "to_code": "zh",
+      "source": "フラッシュ",
+      "target": "闪光弹",
+      "note": "日语闪光道具"
+    },
+    {
+      "category": "fps",
+      "from_code": "ja",
+      "to_code": "zh",
+      "source": "スモーク",
+      "target": "烟雾弹",
+      "note": "日语烟雾道具"
+    },
+    {
+      "category": "general",
+      "from_code": "ja",
+      "to_code": "zh",
+      "source": "引いて",
+      "target": "撤退",
+      "note": "日语后撤指令"
+    },
+    {
+      "category": "moba",
+      "from_code": "ja",
+      "to_code": "zh",
+      "source": "ガンク",
+      "target": "抓人",
+      "note": "日语游走包夹"
+    },
+    {
+      "category": "fps",
+      "from_code": "ko",
+      "to_code": "zh",
+      "source": "엄호",
+      "target": "掩护",
+      "note": "韩语火力掩护"
+    },
+    {
+      "category": "fps",
+      "from_code": "ko",
+      "to_code": "zh",
+      "source": "리로드",
+      "target": "换弹",
+      "note": "韩语装弹报备"
+    },
+    {
+      "category": "fps",
+      "from_code": "ko",
+      "to_code": "zh",
+      "source": "재장전",
+      "target": "正在换弹",
+      "note": "韩语装弹状态"
+    },
+    {
+      "category": "general",
+      "from_code": "ko",
+      "to_code": "zh",
+      "source": "왼쪽",
+      "target": "左边",
+      "note": "韩语左侧报点"
+    },
+    {
+      "category": "general",
+      "from_code": "ko",
+      "to_code": "zh",
+      "source": "오른쪽",
+      "target": "右边",
+      "note": "韩语右侧报点"
+    },
+    {
+      "category": "general",
+      "from_code": "ko",
+      "to_code": "zh",
+      "source": "뒤에",
+      "target": "在后面",
+      "note": "韩语背后提醒"
+    },
+    {
+      "category": "general",
+      "from_code": "ko",
+      "to_code": "zh",
+      "source": "나이스",
+      "target": "打得好",
+      "note": "韩语称赞"
+    },
+    {
+      "category": "general",
+      "from_code": "ko",
+      "to_code": "zh",
+      "source": "잠깐만",
+      "target": "等一下",
+      "note": "韩语等待提醒"
+    },
+    {
+      "category": "fps",
+      "from_code": "ko",
+      "to_code": "zh",
+      "source": "적",
+      "target": "敌人",
+      "note": "韩语敌情短报点（仅整句）",
+      "exact_only": true
+    },
+    {
+      "category": "fps",
+      "from_code": "ko",
+      "to_code": "zh",
+      "source": "적 발견",
+      "target": "发现敌人",
+      "note": "韩语发现敌人"
+    },
+    {
+      "category": "fps",
+      "from_code": "ko",
+      "to_code": "zh",
+      "source": "적군",
+      "target": "敌军",
+      "note": "韩语敌军报点"
+    },
+    {
+      "category": "fps",
+      "from_code": "ko",
+      "to_code": "zh",
+      "source": "개피",
+      "target": "大残",
+      "note": "韩语极低血量"
+    },
+    {
+      "category": "moba",
+      "from_code": "ko",
+      "to_code": "zh",
+      "source": "궁극기",
+      "target": "大招",
+      "note": "韩语终极技能"
+    },
+    {
+      "category": "fps",
+      "from_code": "ko",
+      "to_code": "zh",
+      "source": "플래시",
+      "target": "闪光弹",
+      "note": "韩语闪光道具"
+    },
+    {
+      "category": "fps",
+      "from_code": "ko",
+      "to_code": "zh",
+      "source": "연막",
+      "target": "烟雾弹",
+      "note": "韩语烟雾道具"
+    },
+    {
+      "category": "general",
+      "from_code": "ko",
+      "to_code": "zh",
+      "source": "빼자",
+      "target": "撤退",
+      "note": "韩语后撤指令"
+    },
+    {
+      "category": "moba",
+      "from_code": "ko",
+      "to_code": "zh",
+      "source": "갱",
+      "target": "抓人",
+      "note": "韩语游走包夹"
+    },
+    {
+      "category": "fps",
+      "from_code": "ru",
+      "to_code": "zh",
+      "source": "прикрой",
+      "target": "掩护我",
+      "note": "俄语火力掩护"
+    },
+    {
+      "category": "fps",
+      "from_code": "ru",
+      "to_code": "zh",
+      "source": "перезарядка",
+      "target": "换弹中",
+      "note": "俄语装弹报备"
+    },
+    {
+      "category": "general",
+      "from_code": "ru",
+      "to_code": "zh",
+      "source": "слева",
+      "target": "左边",
+      "note": "俄语左侧报点"
+    },
+    {
+      "category": "general",
+      "from_code": "ru",
+      "to_code": "zh",
+      "source": "справа",
+      "target": "右边",
+      "note": "俄语右侧报点"
+    },
+    {
+      "category": "general",
+      "from_code": "ru",
+      "to_code": "zh",
+      "source": "сзади",
+      "target": "背后",
+      "note": "俄语背后提醒"
+    },
+    {
+      "category": "general",
+      "from_code": "ru",
+      "to_code": "zh",
+      "source": "найс",
+      "target": "打得好",
+      "note": "俄语称赞"
+    },
+    {
+      "category": "general",
+      "from_code": "ru",
+      "to_code": "zh",
+      "source": "подожди",
+      "target": "等一下",
+      "note": "俄语等待提醒"
+    },
+    {
+      "category": "fps",
+      "from_code": "ru",
+      "to_code": "zh",
+      "source": "враг",
+      "target": "敌人",
+      "note": "俄语敌情"
+    },
+    {
+      "category": "fps",
+      "from_code": "ru",
+      "to_code": "zh",
+      "source": "лоу хп",
+      "target": "残血",
+      "note": "俄语低血量"
+    },
+    {
+      "category": "moba",
+      "from_code": "ru",
+      "to_code": "zh",
+      "source": "ульта",
+      "target": "大招",
+      "note": "俄语终极技能"
+    },
+    {
+      "category": "fps",
+      "from_code": "ru",
+      "to_code": "zh",
+      "source": "флешка",
+      "target": "闪光弹",
+      "note": "俄语闪光道具"
+    },
+    {
+      "category": "fps",
+      "from_code": "ru",
+      "to_code": "zh",
+      "source": "дым",
+      "target": "烟雾弹",
+      "note": "俄语烟雾道具"
+    },
+    {
+      "category": "fps",
+      "from_code": "ru",
+      "to_code": "zh",
+      "source": "бомба",
+      "target": "炸弹",
+      "note": "俄语C4报点"
+    },
+    {
+      "category": "general",
+      "from_code": "ru",
+      "to_code": "zh",
+      "source": "назад",
+      "target": "撤退",
+      "note": "俄语后撤指令"
+    },
+    {
+      "category": "moba",
+      "from_code": "ru",
+      "to_code": "zh",
+      "source": "ганг",
+      "target": "抓人",
+      "note": "俄语游走包夹"
+    },
+    {
+      "category": "fps",
+      "from_code": "zh",
+      "to_code": "ja",
+      "source": "正在换弹",
+      "target": "リロード中",
+      "note": "日语装弹状态"
+    },
+    {
+      "category": "fps",
+      "from_code": "zh",
+      "to_code": "ja",
+      "source": "闪光弹",
+      "target": "フラッシュ",
+      "note": "日语闪光道具"
+    },
+    {
+      "category": "fps",
+      "from_code": "zh",
+      "to_code": "ja",
+      "source": "换弹",
+      "target": "リロード",
+      "note": "日语装弹报备"
+    },
+    {
+      "category": "fps",
+      "from_code": "zh",
+      "to_code": "ja",
+      "source": "烟雾弹",
+      "target": "スモーク",
+      "note": "日语烟雾道具"
+    },
+    {
+      "category": "fps",
+      "from_code": "zh",
+      "to_code": "ja",
+      "source": "掩护",
+      "target": "カバー",
+      "note": "日语火力掩护"
+    },
+    {
+      "category": "general",
+      "from_code": "zh",
+      "to_code": "ja",
+      "source": "打得好",
+      "target": "ナイス",
+      "note": "日语称赞"
+    },
+    {
+      "category": "general",
+      "from_code": "zh",
+      "to_code": "ja",
+      "source": "等一下",
+      "target": "待って",
+      "note": "日语等待提醒"
+    },
+    {
+      "category": "fps",
+      "from_code": "zh",
+      "to_code": "ja",
+      "source": "发现敌人",
+      "target": "敵発見",
+      "note": "日语发现敌人"
+    },
+    {
+      "category": "fps",
+      "from_code": "zh",
+      "to_code": "ja",
+      "source": "有敌人",
+      "target": "敵いる",
+      "note": "日语敌情提醒"
+    },
+    {
+      "category": "moba",
+      "from_code": "zh",
+      "to_code": "ja",
+      "source": "大招",
+      "target": "ウルト",
+      "note": "日语终极技能"
+    },
+    {
+      "category": "general",
+      "from_code": "zh",
+      "to_code": "ja",
+      "source": "撤退",
+      "target": "引いて",
+      "note": "日语后撤指令"
+    },
+    {
+      "category": "moba",
+      "from_code": "zh",
+      "to_code": "ja",
+      "source": "抓人",
+      "target": "ガンク",
+      "note": "日语游走包夹"
+    },
+    {
+      "category": "general",
+      "from_code": "zh",
+      "to_code": "ja",
+      "source": "右边",
+      "target": "右側",
+      "note": "日语右侧报点"
+    },
+    {
+      "category": "general",
+      "from_code": "zh",
+      "to_code": "ja",
+      "source": "左边",
+      "target": "左側",
+      "note": "日语左侧报点"
+    },
+    {
+      "category": "general",
+      "from_code": "zh",
+      "to_code": "ja",
+      "source": "背后",
+      "target": "後ろ",
+      "note": "日语后方提醒"
+    },
+    {
+      "category": "fps",
+      "from_code": "zh",
+      "to_code": "ja",
+      "source": "残血",
+      "target": "ロー",
+      "note": "日语低血量"
+    },
+    {
+      "category": "fps",
+      "from_code": "zh",
+      "to_code": "ja",
+      "source": "敌人",
+      "target": "敵",
+      "note": "日语敌情短报点（仅整句）"
+    },
+    {
+      "category": "fps",
+      "from_code": "zh",
+      "to_code": "ko",
+      "source": "发现敌人",
+      "target": "적 발견",
+      "note": "韩语发现敌人"
+    },
+    {
+      "category": "fps",
+      "from_code": "zh",
+      "to_code": "ko",
+      "source": "换弹",
+      "target": "리로드",
+      "note": "韩语装弹报备"
+    },
+    {
+      "category": "fps",
+      "from_code": "zh",
+      "to_code": "ko",
+      "source": "正在换弹",
+      "target": "재장전",
+      "note": "韩语装弹状态"
+    },
+    {
+      "category": "general",
+      "from_code": "zh",
+      "to_code": "ko",
+      "source": "右边",
+      "target": "오른쪽",
+      "note": "韩语右侧报点"
+    },
+    {
+      "category": "general",
+      "from_code": "zh",
+      "to_code": "ko",
+      "source": "打得好",
+      "target": "나이스",
+      "note": "韩语称赞"
+    },
+    {
+      "category": "general",
+      "from_code": "zh",
+      "to_code": "ko",
+      "source": "等一下",
+      "target": "잠깐만",
+      "note": "韩语等待提醒"
+    },
+    {
+      "category": "moba",
+      "from_code": "zh",
+      "to_code": "ko",
+      "source": "大招",
+      "target": "궁극기",
+      "note": "韩语终极技能"
+    },
+    {
+      "category": "fps",
+      "from_code": "zh",
+      "to_code": "ko",
+      "source": "闪光弹",
+      "target": "플래시",
+      "note": "韩语闪光道具"
+    },
+    {
+      "category": "fps",
+      "from_code": "zh",
+      "to_code": "ko",
+      "source": "掩护",
+      "target": "엄호",
+      "note": "韩语火力掩护"
+    },
+    {
+      "category": "general",
+      "from_code": "zh",
+      "to_code": "ko",
+      "source": "左边",
+      "target": "왼쪽",
+      "note": "韩语左侧报点"
+    },
+    {
+      "category": "general",
+      "from_code": "zh",
+      "to_code": "ko",
+      "source": "在后面",
+      "target": "뒤에",
+      "note": "韩语背后提醒"
+    },
+    {
+      "category": "fps",
+      "from_code": "zh",
+      "to_code": "ko",
+      "source": "敌军",
+      "target": "적군",
+      "note": "韩语敌军报点"
+    },
+    {
+      "category": "fps",
+      "from_code": "zh",
+      "to_code": "ko",
+      "source": "大残",
+      "target": "개피",
+      "note": "韩语极低血量"
+    },
+    {
+      "category": "fps",
+      "from_code": "zh",
+      "to_code": "ko",
+      "source": "烟雾弹",
+      "target": "연막",
+      "note": "韩语烟雾道具"
+    },
+    {
+      "category": "general",
+      "from_code": "zh",
+      "to_code": "ko",
+      "source": "撤退",
+      "target": "빼자",
+      "note": "韩语后撤指令"
+    },
+    {
+      "category": "moba",
+      "from_code": "zh",
+      "to_code": "ko",
+      "source": "抓人",
+      "target": "갱",
+      "note": "韩语游走包夹"
+    },
+    {
+      "category": "fps",
+      "from_code": "zh",
+      "to_code": "ko",
+      "source": "敌人",
+      "target": "적",
+      "note": "韩语敌情短报点（仅整句）"
+    },
+    {
+      "category": "fps",
+      "from_code": "zh",
+      "to_code": "ru",
+      "source": "换弹中",
+      "target": "перезарядка",
+      "note": "俄语装弹报备"
+    },
+    {
+      "category": "fps",
+      "from_code": "zh",
+      "to_code": "ru",
+      "source": "掩护我",
+      "target": "прикрой",
+      "note": "俄语火力掩护"
+    },
+    {
+      "category": "general",
+      "from_code": "zh",
+      "to_code": "ru",
+      "source": "等一下",
+      "target": "подожди",
+      "note": "俄语等待提醒"
+    },
+    {
+      "category": "general",
+      "from_code": "zh",
+      "to_code": "ru",
+      "source": "右边",
+      "target": "справа",
+      "note": "俄语右侧报点"
+    },
+    {
+      "category": "fps",
+      "from_code": "zh",
+      "to_code": "ru",
+      "source": "残血",
+      "target": "лоу хп",
+      "note": "俄语低血量"
+    },
+    {
+      "category": "fps",
+      "from_code": "zh",
+      "to_code": "ru",
+      "source": "闪光弹",
+      "target": "флешка",
+      "note": "俄语闪光道具"
+    },
+    {
+      "category": "general",
+      "from_code": "zh",
+      "to_code": "ru",
+      "source": "左边",
+      "target": "слева",
+      "note": "俄语左侧报点"
+    },
+    {
+      "category": "general",
+      "from_code": "zh",
+      "to_code": "ru",
+      "source": "背后",
+      "target": "сзади",
+      "note": "俄语背后提醒"
+    },
+    {
+      "category": "moba",
+      "from_code": "zh",
+      "to_code": "ru",
+      "source": "大招",
+      "target": "ульта",
+      "note": "俄语终极技能"
+    },
+    {
+      "category": "fps",
+      "from_code": "zh",
+      "to_code": "ru",
+      "source": "炸弹",
+      "target": "бомба",
+      "note": "俄语C4报点"
+    },
+    {
+      "category": "general",
+      "from_code": "zh",
+      "to_code": "ru",
+      "source": "撤退",
+      "target": "назад",
+      "note": "俄语后撤指令"
+    },
+    {
+      "category": "general",
+      "from_code": "zh",
+      "to_code": "ru",
+      "source": "打得好",
+      "target": "найс",
+      "note": "俄语称赞"
+    },
+    {
+      "category": "fps",
+      "from_code": "zh",
+      "to_code": "ru",
+      "source": "敌人",
+      "target": "враг",
+      "note": "俄语敌情"
+    },
+    {
+      "category": "moba",
+      "from_code": "zh",
+      "to_code": "ru",
+      "source": "抓人",
+      "target": "ганг",
+      "note": "俄语游走包夹"
+    },
+    {
+      "category": "fps",
+      "from_code": "zh",
+      "to_code": "ru",
+      "source": "烟雾弹",
+      "target": "дым",
+      "note": "俄语烟雾道具"
+    }
+  ]
+}

@@ -918,6 +918,7 @@ class DesktopController:
                 ),
             },
             "modelDevice": app.model_device_label.cget("text"),
+            "glossary": app.glossary_store.snapshot(),
             "messages": list(getattr(app, "ui_messages", [])),
             "history": history,
             "timestamp": time.time(),
@@ -1104,10 +1105,140 @@ class DesktopController:
             }
         elif action == "open_settings_docs":
             return {"ok": True, "message": "虚拟声卡需在系统中安装，应用只负责选择设备。"}
+        elif action.startswith("glossary_"):
+            return self._apply_glossary_command(app, action, data)
         else:
             return {"ok": False, "error": f"未知操作：{action}"}
         app.root.update_idletasks()
         return {"ok": True}
+
+    @staticmethod
+    def _parse_bool_arg(
+        data: dict[str, Any],
+        key: str,
+        default: bool,
+        *,
+        fallback_key: str | None = None,
+    ) -> bool:
+        """严格校验布尔参数，拒绝字符串/数字隐式转换。"""
+
+        if key in data:
+            val = data[key]
+        elif fallback_key is not None and fallback_key in data:
+            val = data[fallback_key]
+        else:
+            return default
+        if not isinstance(val, bool):
+            raise ValueError("参数类型无效")
+        return val
+
+    def _apply_glossary_command(
+        self,
+        app: TranslatorApp,
+        action: str,
+        data: dict[str, Any],
+    ) -> dict[str, Any]:
+        """处理术语库管理与实时预览相关命令，统一捕获异常并返回中文提示。"""
+
+        store = app.glossary_store
+        max_preview_len = 1000
+        try:
+            if action == "glossary_list":
+                include_builtin = self._parse_bool_arg(data, "include_builtin", True)
+                entries = store.list_entries(
+                    category=str(data.get("category") or ""),
+                    query=str(data.get("query") or ""),
+                    from_code=str(data.get("from_code") or ""),
+                    to_code=str(data.get("to_code") or ""),
+                    include_builtin=include_builtin,
+                )
+                return {
+                    "ok": True,
+                    "entries": entries,
+                    "snapshot": store.snapshot(),
+                }
+            if action == "glossary_set_enabled":
+                enabled = self._parse_bool_arg(
+                    data, "enabled", True, fallback_key="value"
+                )
+                store.set_enabled(enabled)
+                return {"ok": True, "snapshot": store.snapshot()}
+            if action == "glossary_set_categories":
+                categories = data.get("categories")
+                if not isinstance(categories, list):
+                    return {"ok": False, "error": "分类参数必须为列表"}
+                store.set_enabled_categories(categories)
+                return {"ok": True, "snapshot": store.snapshot()}
+            if action == "glossary_upsert":
+                entry = data.get("entry")
+                if not isinstance(entry, dict):
+                    return {"ok": False, "error": "术语词条数据格式无效"}
+                raw_prev = data.get("previous_key")
+                previous_key: tuple[str, str, str] | None = None
+                if raw_prev is not None:
+                    if not isinstance(raw_prev, dict):
+                        return {"ok": False, "error": "previous_key 参数格式无效"}
+                    previous_key = (
+                        str(raw_prev.get("from_code") or ""),
+                        str(raw_prev.get("to_code") or ""),
+                        str(raw_prev.get("source") or ""),
+                    )
+                saved = store.upsert_custom_entry(entry, previous_key=previous_key)
+                return {
+                    "ok": True,
+                    "entry": saved.to_dict(),
+                    "snapshot": store.snapshot(),
+                }
+            if action == "glossary_delete":
+                from_code = str(data.get("from_code") or "")
+                to_code = str(data.get("to_code") or "")
+                source = str(data.get("source") or "")
+                deleted = store.delete_custom_entry(from_code, to_code, source)
+                if not deleted:
+                    return {"ok": False, "error": "未找到对应的自定义术语词条"}
+                return {
+                    "ok": True,
+                    "deleted": True,
+                    "snapshot": store.snapshot(),
+                }
+            if action == "glossary_import":
+                import_payload = data.get("payload")
+                if not isinstance(import_payload, dict):
+                    return {"ok": False, "error": "导入内容必须是有效的 JSON 对象"}
+                replace_custom = self._parse_bool_arg(data, "replace_custom", False)
+                stats = store.import_payload(
+                    import_payload, replace_custom=replace_custom
+                )
+                return {
+                    "ok": True,
+                    "stats": stats,
+                    "snapshot": store.snapshot(),
+                }
+            if action == "glossary_export":
+                include_builtin = self._parse_bool_arg(data, "include_builtin", False)
+                exported = store.export_payload(include_builtin=include_builtin)
+                return {"ok": True, "payload": exported}
+            if action == "glossary_preview":
+                raw_text = data.get("text", "")
+                if not isinstance(raw_text, str):
+                    return {"ok": False, "error": "预览文本必须为字符串"}
+                if len(raw_text) > max_preview_len:
+                    return {
+                        "ok": False,
+                        "error": f"预览文本长度不能超过 {max_preview_len} 个字符",
+                    }
+                from_code = str(data.get("from_code") or "en")
+                to_code = str(data.get("to_code") or "zh")
+                # 仅执行轻量术语层预览，不强制加载离线/在线翻译模型以防阻塞界面
+                result = store.preview(raw_text, from_code, to_code, translator=None)
+                return {"ok": True, "result": result}
+            return {"ok": False, "error": f"未知术语库操作：{action}"}
+        except ValueError as exc:
+            return {"ok": False, "error": str(exc)}
+        except OSError as exc:
+            return {"ok": False, "error": f"保存术语库文件失败：{exc}"}
+        except Exception as exc:
+            return {"ok": False, "error": f"术语库操作失败：{exc}"}
 
     @staticmethod
     def _key_from_event(data: dict[str, Any]) -> tuple[int | None, str]:

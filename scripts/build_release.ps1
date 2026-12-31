@@ -69,6 +69,7 @@ if ($LASTEXITCODE -ne 0) {
 
 $addData = @(
     @("pipeline\kokoro-game-lexicon.txt", "pipeline"),
+    @("pipeline\game_glossary.json", "pipeline"),
     @("scripts\apply_update.ps1", "scripts"),
     @("scripts\sapi_tts_worker.ps1", "scripts"),
     @("virtual_audio\VBCABLE_Driver_Pack46.zip", "virtual_audio")

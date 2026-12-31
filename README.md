@@ -156,11 +156,13 @@ powershell -ExecutionPolicy Bypass -File .\scripts\build_release.ps1 -Version 0.
 
 ## 开发与测试
 
+本项目使用 Python 标准库 `unittest`（无需安装 `pytest`）：
+
 ```powershell
-.\.venv\Scripts\python.exe -m unittest discover -s tests -p "test_*.py" -v
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
-单元测试不访问真实音频设备与付费在线 API；当前全部 **96 项单元测试** 均已通过。
+单元测试不访问真实音频设备与付费在线 API。
 
 ---
 

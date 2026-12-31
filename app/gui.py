@@ -24,6 +24,7 @@ from audio.sources import APPLICATION_KIND, SYSTEM_KIND, discover_sources
 from app.hotkeys import detect_pressed_key, is_key_down, key_display_name
 from app.settings_store import AppSettingsStore
 from overlay.window import SubtitleOverlay
+from pipeline.glossary import GlossaryProvider, GlossaryStore
 from pipeline.history import HistoryStore
 from pipeline.mt import LANGUAGE_NAMES as _MT_LANGUAGE_NAMES, SUPPORTED_LANGUAGES
 
@@ -539,6 +540,8 @@ class TranslatorApp:
         self._ui_message_serial = 0
         self._ui_status_serial = 0
         self.history_store = HistoryStore(PROJECT_ROOT / "config" / "history.json")
+        # 初始化游戏战术术语库（构造时自动调用 load() 容错加载内置与用户词条）
+        self.glossary_store = GlossaryStore(PROJECT_ROOT / "config" / "glossary.json")
         self._active_history: dict[str, Any] | None = None
         self._whisper_model: Any = None
         self._whisper_model_lock = threading.Lock()
@@ -5116,7 +5119,11 @@ class TranslatorApp:
             from audio.sources import build_capture_target
 
             target = build_capture_target(kind, pid, None)
-            provider = provider_from_environment(translator, MODEL_ROOT / "argos", fallback)
+            # 统一用术语库包装翻译器，使离线 Argos 与百度/火山在线翻译均生效
+            provider = GlossaryProvider(
+                provider_from_environment(translator, MODEL_ROOT / "argos", fallback),
+                self.glossary_store,
+            )
             if translator == "argos":
                 pairs = [(source_language, target_language)]
                 if mic_enabled:
@@ -5175,9 +5182,14 @@ class TranslatorApp:
                 )
             self.events.put(("status", ready_text))
             if mic_enabled:
+                # 我方麦克风译文同样经过术语库包装，确保双向战术术语生效
+                mic_provider = GlossaryProvider(
+                    provider_from_environment(translator, MODEL_ROOT / "argos", fallback),
+                    self.glossary_store,
+                )
                 mic_engine = RealtimeEngine(
                     model=model,
-                    provider=provider_from_environment(translator, MODEL_ROOT / "argos", fallback),
+                    provider=mic_provider,
                     source_language=target_language,
                     target_language=source_language,
                     on_subtitle=lambda event: self.events.put(

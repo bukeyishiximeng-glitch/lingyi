@@ -11,6 +11,8 @@ dist/
 *.spec
 config/app_settings.json
 config/history.json
+config/glossary.json
+config/webview/
 .env
 .env.*
 !.env.example

@@ -20,6 +20,23 @@
   let capturingKey = false;
   let pollBusy = false;
   let vbCableInstalling = false;
+  // 术语库状态（明细按需拉取，避免随 180ms 轮询重复传输）
+  const GLOSSARY_CAT_LABELS = { general: "通用", fps: "FPS", moba: "MOBA" };
+  let glossarySnapshot = null;
+  let glossarySnapshotKey = "";
+  let glossaryEntries = [];
+  let glossaryFilter = {
+    category: "",
+    from_code: "",
+    to_code: "",
+    query: "",
+    include_builtin: true,
+  };
+  let glossaryEditingOrigin = null;
+  let glossarySaving = false;
+  let glossaryEditToken = 0;
+  let glossarySearchTimer = null;
+  let glossaryListRequestId = 0;
 
   function showToast(message) {
     if (!message) return;
@@ -834,6 +851,7 @@
     renderMessages(data);
     renderVoices(data);
     renderHistory(data);
+    renderGlossarySnapshot(data.glossary);
     renderDevices(data);
     syncSettings(data);
 
@@ -905,6 +923,529 @@
     } finally {
       pollBusy = false;
     }
+  }
+
+  /**
+   * 术语库专用请求封装：不触发整页 /app/state 轮询，直接同步返回的轻量化 snapshot。
+   */
+  async function glossaryRequest(action, payload = null, { silentError = false } = {}) {
+    if (!api) return { ok: false, error: "本地服务尚未就绪" };
+    try {
+      const result = await api.command(action, payload, true);
+      if (result?.snapshot) {
+        renderGlossarySnapshot(result.snapshot);
+      }
+      if (result && result.ok === false && !silentError) {
+        showToast(result.error || "术语库操作失败");
+      }
+      return result || { ok: true };
+    } catch (error) {
+      if (!silentError) {
+        showToast("本地服务暂时无法响应");
+      }
+      return { ok: false, error: String(error) };
+    }
+  }
+
+  /**
+   * 同步术语库顶部计数、总开关和生效分类复选框（随 state 轻量增量更新）。
+   */
+  function renderGlossarySnapshot(snapshot) {
+    if (!snapshot || typeof snapshot !== "object") return;
+    glossarySnapshot = snapshot;
+    const enabledCats = Array.isArray(snapshot.enabled_categories)
+      ? snapshot.enabled_categories
+      : [];
+    const key = `${Boolean(snapshot.enabled)}:${enabledCats.join(",")}:${snapshot.builtin_count || 0}:${snapshot.custom_count || 0}`;
+    if (key === glossarySnapshotKey) return;
+    glossarySnapshotKey = key;
+
+    const builtinEl = $("#glossaryBuiltinCount");
+    const customEl = $("#glossaryCustomCount");
+    if (builtinEl) builtinEl.textContent = `内置 ${Number(snapshot.builtin_count || 0)} 条`;
+    if (customEl) customEl.textContent = `自定义 ${Number(snapshot.custom_count || 0)} 条`;
+
+    const masterSwitch = $("#glossaryEnabledSwitch");
+    if (masterSwitch) masterSwitch.checked = Boolean(snapshot.enabled);
+
+    const activeSet = new Set(enabledCats);
+    $$("[data-glossary-active-cat]").forEach((checkbox) => {
+      checkbox.checked = activeSet.has(checkbox.dataset.glossaryActiveCat);
+    });
+  }
+
+  /**
+   * 按当前筛选条件向后端拉取术语列表，带请求序号防并发乱序覆盖。
+   */
+  async function loadGlossaryEntries() {
+    const reqId = ++glossaryListRequestId;
+    const summary = $("#glossaryListSummary");
+    if (summary) summary.textContent = "加载中…";
+    const result = await glossaryRequest("glossary_list", {
+      category: glossaryFilter.category,
+      query: glossaryFilter.query,
+      from_code: glossaryFilter.from_code,
+      to_code: glossaryFilter.to_code,
+      include_builtin: glossaryFilter.include_builtin,
+    });
+    if (reqId !== glossaryListRequestId) return;
+    if (!result?.ok) {
+      if (summary) summary.textContent = "加载失败";
+      return;
+    }
+    glossaryEntries = Array.isArray(result.entries) ? result.entries : [];
+    renderGlossaryList(glossaryEntries);
+  }
+
+  /**
+   * 纯 DOM + textContent 渲染术语列表，严禁 innerHTML 拼接用户内容以防 XSS。
+   */
+  function renderGlossaryList(entries) {
+    const list = $("#glossaryList");
+    const summary = $("#glossaryListSummary");
+    if (!list) return;
+    if (summary) {
+      const customCount = entries.filter((item) => !item.builtin).length;
+      summary.textContent = `共 ${entries.length} 条（自定义 ${customCount} 条）`;
+    }
+    list.replaceChildren();
+    if (!entries.length) {
+      const empty = document.createElement("div");
+      empty.className = "glossary-empty";
+      empty.textContent = glossaryFilter.query || glossaryFilter.category || glossaryFilter.from_code || glossaryFilter.to_code || !glossaryFilter.include_builtin
+        ? "当前筛选条件下没有匹配的术语词条，可调整筛选或点击「+ 新增词条」。"
+        : "暂无术语词条，点击右上角「+ 新增词条」开始添加。";
+      list.append(empty);
+      return;
+    }
+
+    const fragment = document.createDocumentFragment();
+    for (const entry of entries) {
+      const row = document.createElement("div");
+      row.className = "glossary-row";
+
+      const tags = document.createElement("div");
+      tags.className = "glossary-row-tags";
+
+      const catBadge = document.createElement("span");
+      catBadge.className = "glossary-badge glossary-badge-cat";
+      catBadge.textContent = GLOSSARY_CAT_LABELS[entry.category] || String(entry.category || "");
+
+      const originBadge = document.createElement("span");
+      originBadge.className = `glossary-badge ${entry.builtin ? "glossary-badge-builtin" : "glossary-badge-custom"}`;
+      originBadge.textContent = entry.builtin ? "内置" : "自定义";
+
+      const langBadge = document.createElement("span");
+      langBadge.className = "glossary-badge glossary-badge-lang";
+      langBadge.textContent = `${String(entry.from_code || "").toUpperCase()} → ${String(entry.to_code || "").toUpperCase()}`;
+
+      tags.append(catBadge, originBadge, langBadge);
+
+      const main = document.createElement("div");
+      main.className = "glossary-row-main";
+
+      const pair = document.createElement("div");
+      pair.className = "glossary-row-pair";
+      const srcEl = document.createElement("span");
+      srcEl.className = "glossary-term-src";
+      srcEl.textContent = String(entry.source || "");
+      const arrowEl = document.createElement("span");
+      arrowEl.className = "glossary-term-arrow";
+      arrowEl.textContent = "→";
+      const tgtEl = document.createElement("span");
+      tgtEl.className = "glossary-term-tgt";
+      tgtEl.textContent = String(entry.target || "");
+      pair.append(srcEl, arrowEl, tgtEl);
+      main.append(pair);
+
+      if (entry.note) {
+        const noteEl = document.createElement("span");
+        noteEl.className = "glossary-row-note";
+        noteEl.textContent = String(entry.note);
+        main.append(noteEl);
+      }
+
+      const actions = document.createElement("div");
+      actions.className = "glossary-row-actions";
+
+      const editBtn = document.createElement("button");
+      editBtn.type = "button";
+      editBtn.className = "button button-quiet button-small";
+      editBtn.textContent = entry.builtin ? "覆盖" : "编辑";
+      editBtn.addEventListener("click", () => openGlossaryEditor(entry));
+      actions.append(editBtn);
+
+      if (!entry.builtin) {
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "button button-danger button-small";
+        delBtn.textContent = "删除";
+        delBtn.addEventListener("click", () => deleteGlossaryEntry(entry));
+        actions.append(delBtn);
+      }
+
+      row.append(tags, main, actions);
+      fragment.append(row);
+    }
+    list.append(fragment);
+  }
+
+  function showGlossaryFormError(message) {
+    const err = $("#glossaryFormError");
+    if (!err) return;
+    err.textContent = message || "";
+    err.hidden = !message;
+  }
+
+  /**
+   * 展开内联新增/编辑/覆盖表单并回填字段（每次打开递增编辑会话 token 防异步竞态）。
+   */
+  function openGlossaryEditor(entry = null) {
+    const form = $("#glossaryEditor");
+    if (!form) return;
+    glossaryEditToken += 1;
+    showGlossaryFormError("");
+    const title = $("#glossaryEditorTitle");
+    if (entry) {
+      glossaryEditingOrigin = entry.builtin
+        ? null
+        : {
+            from_code: entry.from_code,
+            to_code: entry.to_code,
+            source: entry.source,
+          };
+      if (title) title.textContent = entry.builtin ? "覆盖内置词条（保存为自定义）" : "编辑自定义词条";
+      $("#glossaryFormCategory").value = entry.category || "general";
+      $("#glossaryFormFrom").value = entry.from_code || "en";
+      $("#glossaryFormTo").value = entry.to_code || "zh";
+      $("#glossaryFormSource").value = entry.source || "";
+      $("#glossaryFormTarget").value = entry.target || "";
+      $("#glossaryFormNote").value = entry.note || "";
+    } else {
+      glossaryEditingOrigin = null;
+      if (title) title.textContent = "新增自定义词条";
+      const defaultFrom = glossaryFilter.from_code || "en";
+      let defaultTo = glossaryFilter.to_code || (defaultFrom === "zh" ? "en" : "zh");
+      if (defaultTo === defaultFrom) {
+        defaultTo = defaultFrom === "zh" ? "en" : "zh";
+      }
+      $("#glossaryFormCategory").value = glossaryFilter.category || "general";
+      $("#glossaryFormFrom").value = defaultFrom;
+      $("#glossaryFormTo").value = defaultTo;
+      $("#glossaryFormSource").value = "";
+      $("#glossaryFormTarget").value = "";
+      $("#glossaryFormNote").value = "";
+    }
+    form.hidden = false;
+    form.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    (entry ? $("#glossaryFormTarget") : $("#glossaryFormSource"))?.focus();
+  }
+
+  function closeGlossaryEditor() {
+    glossaryEditToken += 1;
+    const form = $("#glossaryEditor");
+    if (form) form.hidden = true;
+    glossaryEditingOrigin = null;
+    showGlossaryFormError("");
+  }
+
+  async function saveGlossaryEntry(event) {
+    event.preventDefault();
+    if (glossarySaving) return;
+    showGlossaryFormError("");
+    const entry = {
+      category: $("#glossaryFormCategory").value,
+      from_code: $("#glossaryFormFrom").value,
+      to_code: $("#glossaryFormTo").value,
+      source: $("#glossaryFormSource").value.trim(),
+      target: $("#glossaryFormTarget").value.trim(),
+      note: $("#glossaryFormNote").value.trim(),
+      enabled: true,
+    };
+    if (!entry.source) {
+      showGlossaryFormError("请填写原文短语");
+      $("#glossaryFormSource").focus();
+      return;
+    }
+    if (!entry.target) {
+      showGlossaryFormError("请填写目标译文");
+      $("#glossaryFormTarget").focus();
+      return;
+    }
+    if (entry.from_code === entry.to_code) {
+      showGlossaryFormError("源语言与目标语言不能相同");
+      return;
+    }
+
+    const editToken = glossaryEditToken;
+    const payload = { entry };
+    if (glossaryEditingOrigin) {
+      payload.previous_key = glossaryEditingOrigin;
+    }
+
+    const saveBtn = $("#glossaryFormSave");
+    glossarySaving = true;
+    if (saveBtn) {
+      saveBtn.disabled = true;
+      saveBtn.textContent = "保存中…";
+    }
+
+    let result;
+    try {
+      // 单次原子请求完成新增/编辑/改键，避免客户端拆分为先增后删导致竞态误删
+      result = await glossaryRequest("glossary_upsert", payload, { silentError: true });
+    } finally {
+      glossarySaving = false;
+      if (saveBtn) {
+        saveBtn.disabled = false;
+        saveBtn.textContent = "保存词条";
+      }
+    }
+
+    // 若请求期间用户已切换或关闭编辑器，不覆盖新表单状态
+    if (editToken !== glossaryEditToken) {
+      if (result?.ok) {
+        showToast("术语词条已保存");
+        await loadGlossaryEntries();
+      }
+      return;
+    }
+
+    if (!result?.ok) {
+      showGlossaryFormError(result?.error || "保存失败，请检查词条内容");
+      return;
+    }
+
+    closeGlossaryEditor();
+    showToast("术语词条已保存");
+    await loadGlossaryEntries();
+  }
+
+  async function deleteGlossaryEntry(entry) {
+    const result = await glossaryRequest("glossary_delete", {
+      from_code: entry.from_code,
+      to_code: entry.to_code,
+      source: entry.source,
+    });
+    if (result?.ok) {
+      showToast("已删除自定义词条");
+      await loadGlossaryEntries();
+    }
+  }
+
+  async function runGlossaryPreview() {
+    const input = $("#glossaryPreviewInput");
+    const box = $("#glossaryPreviewResult");
+    const badge = $("#glossaryPreviewBadge");
+    const modeNote = $("#glossaryPreviewModeNote");
+    const output = $("#glossaryPreviewOutput");
+    const hitsWrap = $("#glossaryPreviewHits");
+    if (!input || !box) return;
+
+    const text = input.value.trim();
+    if (!text) {
+      showToast("请先输入需要测试的短语或句子");
+      input.focus();
+      return;
+    }
+    const fromCode = $("#glossaryPreviewFrom")?.value || "en";
+    const toCode = $("#glossaryPreviewTo")?.value || "zh";
+    const response = await glossaryRequest("glossary_preview", {
+      text,
+      from_code: fromCode,
+      to_code: toCode,
+    });
+    if (!response?.ok || !response.result) return;
+
+    const res = response.result;
+    const hits = Array.isArray(res.hits) ? res.hits : [];
+    box.hidden = false;
+
+    if (glossarySnapshot && glossarySnapshot.enabled === false) {
+      badge.className = "glossary-badge glossary-badge-none";
+      badge.textContent = "总开关已暂停";
+      modeNote.textContent = "术语库总开关已暂停，开启顶部「启用术语库」后才会匹配词条";
+    } else if (res.exact_hit) {
+      badge.className = "glossary-badge glossary-badge-exact";
+      badge.textContent = "精确命中";
+      modeNote.textContent = "整句直出译文 · 零翻译模型延迟";
+    } else if (hits.length > 0) {
+      badge.className = "glossary-badge glossary-badge-partial";
+      badge.textContent = `句内命中 (${hits.length})`;
+      modeNote.textContent = res.used_translator
+        ? "已结合翻译引擎并保护术语"
+        : "仅术语层预览（实际翻译时会先保护术语再由引擎补全其余部分）";
+    } else {
+      badge.className = "glossary-badge glossary-badge-none";
+      badge.textContent = "未命中";
+      modeNote.textContent = res.used_translator
+        ? "由翻译引擎直接翻译"
+        : "仅术语层预览 · 未匹配到当前启用分类的词条";
+    }
+
+    output.textContent = String(res.translated || "");
+    hitsWrap.replaceChildren();
+    for (const hit of hits) {
+      const chip = document.createElement("span");
+      chip.className = "glossary-hit-chip";
+      const cat = GLOSSARY_CAT_LABELS[hit.category] || String(hit.category || "");
+      const origin = hit.origin === "custom" ? "自定义" : "内置";
+      chip.textContent = `${hit.source || ""} → ${hit.target || ""} · ${cat}/${origin}`;
+      hitsWrap.append(chip);
+    }
+  }
+
+  async function handleGlossaryExport() {
+    const hasCustom = Number(glossarySnapshot?.custom_count || 0) > 0;
+    const includeBuiltin = !hasCustom;
+    const result = await glossaryRequest("glossary_export", {
+      include_builtin: includeBuiltin,
+    });
+    if (!result?.ok || !result.payload) return;
+
+    const jsonText = JSON.stringify(result.payload, null, 2);
+    const blob = new Blob([jsonText], { type: "application/json;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = includeBuiltin ? "lingyi-glossary-builtin.json" : "lingyi-glossary-custom.json";
+    document.body.append(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+    const count = Array.isArray(result.payload.entries) ? result.payload.entries.length : 0;
+    showToast(
+      includeBuiltin
+        ? `暂无自定义词条，已导出内置术语参考（${count} 条）`
+        : `已导出自定义术语库（${count} 条）`
+    );
+  }
+
+  async function handleGlossaryImportFile(event) {
+    const input = event.target;
+    const file = input?.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      let parsed;
+      try {
+        parsed = JSON.parse(text);
+      } catch {
+        showToast("导入失败：文件内容不是有效的 JSON");
+        return;
+      }
+      const result = await glossaryRequest("glossary_import", {
+        payload: parsed,
+        replace_custom: false,
+      });
+      if (result?.ok && result.stats) {
+        const { added = 0, updated = 0, skipped = 0 } = result.stats;
+        showToast(`导入完成：新增 ${added} 条，更新 ${updated} 条，跳过 ${skipped} 条`);
+        await loadGlossaryEntries();
+      }
+    } finally {
+      input.value = "";
+    }
+  }
+
+  function bindGlossaryControls() {
+    const syncPreviewWithLiveDirection = () => {
+      const nameToCode = { "中文": "zh", "英语": "en", "日语": "ja", "韩语": "ko", "俄语": "ru" };
+      const fromCode = nameToCode[state?.otherLanguage] || "";
+      const toCode = nameToCode[state?.mineLanguage] || "";
+      if (fromCode && $("#glossaryPreviewFrom")) $("#glossaryPreviewFrom").value = fromCode;
+      if (toCode && $("#glossaryPreviewTo") && toCode !== fromCode) {
+        $("#glossaryPreviewTo").value = toCode;
+      }
+    };
+
+    $$('[data-nav="glossary"]').forEach((button) => {
+      button.addEventListener("click", () => {
+        syncPreviewWithLiveDirection();
+        loadGlossaryEntries();
+      });
+    });
+
+    $("#glossaryEnabledSwitch")?.addEventListener("change", async (event) => {
+      const enabled = event.target.checked;
+      const result = await glossaryRequest("glossary_set_enabled", { enabled });
+      if (result?.ok) {
+        showToast(enabled ? "已启用游戏战术术语库" : "已暂停游戏战术术语库");
+      } else {
+        // 写入失败时立即按真实快照回滚开关状态
+        glossarySnapshotKey = "";
+        if (glossarySnapshot) {
+          renderGlossarySnapshot(glossarySnapshot);
+        } else {
+          event.target.checked = !enabled;
+        }
+      }
+    });
+
+    $$("[data-glossary-active-cat]").forEach((checkbox) => {
+      checkbox.addEventListener("change", async () => {
+        const categories = $$("[data-glossary-active-cat]")
+          .filter((item) => item.checked)
+          .map((item) => item.dataset.glossaryActiveCat);
+        const result = await glossaryRequest("glossary_set_categories", { categories });
+        if (result?.ok) {
+          showToast(categories.length ? "已更新生效术语分类" : "已停用全部术语分类");
+        } else {
+          // 写入失败时立即按真实快照回滚复选框状态
+          glossarySnapshotKey = "";
+          if (glossarySnapshot) {
+            renderGlossarySnapshot(glossarySnapshot);
+          }
+        }
+      });
+    });
+
+    $$("[data-glossary-cat]").forEach((button) => {
+      button.addEventListener("click", () => {
+        glossaryFilter.category = button.dataset.glossaryCat || "";
+        $$("[data-glossary-cat]").forEach((item) =>
+          item.setAttribute("aria-pressed", String(item === button))
+        );
+        loadGlossaryEntries();
+      });
+    });
+
+    $("#glossaryFilterFrom")?.addEventListener("change", (event) => {
+      glossaryFilter.from_code = event.target.value;
+      loadGlossaryEntries();
+    });
+    $("#glossaryFilterTo")?.addEventListener("change", (event) => {
+      glossaryFilter.to_code = event.target.value;
+      loadGlossaryEntries();
+    });
+    $("#glossaryOnlyCustom")?.addEventListener("change", (event) => {
+      glossaryFilter.include_builtin = !event.target.checked;
+      loadGlossaryEntries();
+    });
+    $("#glossarySearch")?.addEventListener("input", (event) => {
+      glossaryFilter.query = event.target.value.trim();
+      window.clearTimeout(glossarySearchTimer);
+      glossarySearchTimer = window.setTimeout(() => loadGlossaryEntries(), 220);
+    });
+
+    $("#glossaryAddBtn")?.addEventListener("click", () => openGlossaryEditor(null));
+    $("#glossaryFormCancel")?.addEventListener("click", closeGlossaryEditor);
+    $("#glossaryEditor")?.addEventListener("submit", saveGlossaryEntry);
+
+    $("#glossaryPreviewBtn")?.addEventListener("click", runGlossaryPreview);
+    $("#glossaryPreviewInput")?.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        runGlossaryPreview();
+      }
+    });
+
+    $("#glossaryExportBtn")?.addEventListener("click", handleGlossaryExport);
+    $("#glossaryImportBtn")?.addEventListener("click", () => {
+      $("#glossaryImportFile")?.click();
+    });
+    $("#glossaryImportFile")?.addEventListener("change", handleGlossaryImportFile);
   }
 
   function bindControls() {
@@ -1048,6 +1589,8 @@
       switchRuntimeTab("audio");
       $("#settingsDialog").showModal();
     }, true);
+
+    bindGlossaryControls();
   }
 
   function resolveApi() {
