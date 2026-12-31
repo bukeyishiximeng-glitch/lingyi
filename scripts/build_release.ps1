@@ -219,6 +219,31 @@ $zipHash = (Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash
 "$zipHash  $(Split-Path -Leaf $zipPath)" |
     Set-Content -LiteralPath "$zipPath.sha256" -Encoding ASCII
 
+# Update dist\latest.json so the client updater can avoid api.github.com rate limits.
+$manifestPath = Join-Path $distRoot "latest.json"
+$manifestAssets = @()
+foreach ($candidateName in @("$Name-$Version-win64-lite.zip", "$Name-$Version-win64.zip")) {
+    $candidatePath = Join-Path $distRoot $candidateName
+    if (Test-Path -LiteralPath $candidatePath -PathType Leaf) {
+        $candidateHash = (Get-FileHash -LiteralPath $candidatePath -Algorithm SHA256).Hash.ToLowerInvariant()
+        $candidateSize = (Get-Item -LiteralPath $candidatePath).Length
+        $manifestAssets += [ordered]@{
+            name                 = $candidateName
+            browser_download_url = "https://github.com/bukeyishiximeng-glitch/lingyi/releases/download/v$Version/$candidateName"
+            state                = "uploaded"
+            digest               = "sha256:$candidateHash"
+            size                 = [int64]$candidateSize
+        }
+    }
+}
+$manifest = [ordered]@{
+    tag_name = "v$Version"
+    version  = $Version
+    assets   = $manifestAssets
+}
+$manifestJson = $manifest | ConvertTo-Json -Depth 5
+[IO.File]::WriteAllText($manifestPath, $manifestJson + "`n", [Text.UTF8Encoding]::new($false))
+
 $folderSize = (Get-ChildItem -LiteralPath $outputDir -Recurse -File | Measure-Object Length -Sum).Sum
 $zipSize = (Get-Item -LiteralPath $zipPath).Length
 Write-Host ""

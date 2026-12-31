@@ -21,6 +21,7 @@ from pathlib import Path
 
 REPOSITORY = "bukeyishiximeng-glitch/lingyi"
 RELEASE_API = f"https://api.github.com/repos/{REPOSITORY}/releases/latest"
+LATEST_MANIFEST_URL = f"https://github.com/{REPOSITORY}/releases/latest/download/latest.json"
 VERSION_PATTERN = r"\d+\.\d+\.\d+"
 MAX_PACKAGE_SIZE = 2 * 1024**3
 MAX_EXTRACTED_SIZE = 8 * 1024**3
@@ -47,10 +48,67 @@ def _has_local_core_models(app_dir: Path) -> bool:
     return has_whisper and has_en_zh and has_zh_en
 
 
+def _select_update_asset(
+    version: str,
+    tag: str,
+    assets: list[dict],
+    prefer_lite: bool,
+) -> tuple[str, str, str, int] | None:
+    candidate_names = (
+        (f"LingYi-{version}-win64-lite.zip", f"LingYi-{version}-win64.zip")
+        if prefer_lite
+        else (f"LingYi-{version}-win64.zip",)
+    )
+    for name in candidate_names:
+        expected_url = f"https://github.com/{REPOSITORY}/releases/download/{tag}/{name}"
+        for asset in assets:
+            if not isinstance(asset, dict):
+                continue
+            digest = str(asset.get("digest") or "")
+            raw_sha = str(asset.get("sha256") or "")
+            if not digest and raw_sha:
+                digest = f"sha256:{raw_sha.lower()}"
+            asset_url = str(asset.get("browser_download_url") or asset.get("url") or "")
+            state = str(asset.get("state") or "uploaded")
+            size = asset.get("size")
+            if (
+                asset.get("name") == name
+                and asset_url == expected_url
+                and state == "uploaded"
+                and re.fullmatch(r"sha256:[a-f0-9]{64}", digest.lower())
+                and isinstance(size, int)
+                and 0 < size <= MAX_PACKAGE_SIZE
+            ):
+                return version, expected_url, digest[7:].lower(), size
+    return None
+
+
 def latest_update(
     current_version: str,
     prefer_lite: bool = False,
 ) -> tuple[str, str, str, int] | None:
+    # Prefer latest.json hosted on GitHub Releases to avoid api.github.com rate limits.
+    try:
+        manifest_req = urllib.request.Request(
+            LATEST_MANIFEST_URL, headers={"User-Agent": "LingYi"}
+        )
+        with urllib.request.urlopen(manifest_req, timeout=10) as response:
+            manifest = json.loads(response.read(256 * 1024))
+        tag = str(manifest.get("tag_name") or "")
+        if not tag and manifest.get("version"):
+            tag = f"v{manifest['version']}"
+        if re.fullmatch("v" + VERSION_PATTERN, tag):
+            version = tag[1:]
+            if tuple(map(int, version.split("."))) <= tuple(
+                map(int, current_version.split("."))
+            ):
+                return None
+            return _select_update_asset(
+                version, tag, manifest.get("assets") or [], prefer_lite
+            )
+    except (OSError, ValueError, KeyError, TypeError, http.client.HTTPException):
+        pass
+
     request = urllib.request.Request(RELEASE_API, headers={"User-Agent": "LingYi"})
     with urllib.request.urlopen(request, timeout=10) as response:
         release = json.loads(response.read(1024 * 1024))
@@ -62,27 +120,7 @@ def latest_update(
     version = tag[1:]
     if tuple(map(int, version.split("."))) <= tuple(map(int, current_version.split("."))):
         return None
-    candidate_names = (
-        (f"LingYi-{version}-win64-lite.zip", f"LingYi-{version}-win64.zip")
-        if prefer_lite
-        else (f"LingYi-{version}-win64.zip",)
-    )
-    assets = release.get("assets") or []
-    for name in candidate_names:
-        url = f"https://github.com/{REPOSITORY}/releases/download/{tag}/{name}"
-        for asset in assets:
-            digest = asset.get("digest") or ""
-            size = asset.get("size")
-            if (
-                asset.get("name") == name
-                and asset.get("browser_download_url") == url
-                and asset.get("state") == "uploaded"
-                and re.fullmatch(r"sha256:[a-f0-9]{64}", digest)
-                and isinstance(size, int)
-                and 0 < size <= MAX_PACKAGE_SIZE
-            ):
-                return version, url, digest[7:], size
-    return None
+    return _select_update_asset(version, tag, release.get("assets") or [], prefer_lite)
 
 
 def extract_update(archive: Path, target: Path, version: str) -> None:

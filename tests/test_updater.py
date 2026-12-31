@@ -248,5 +248,38 @@ class UpdaterTests(unittest.TestCase):
             )
 
 
+    def test_latest_update_prefers_manifest_without_hitting_api(self):
+        manifest = _make_release("0.7.2", include_lite=True, include_full=True)
+        requested_urls = []
+
+        def _fake_urlopen(req, timeout=10):
+            url = req.full_url if hasattr(req, "full_url") else str(req)
+            requested_urls.append(url)
+            if url.endswith("latest.json"):
+                return _FakeResponse(manifest)
+            raise AssertionError(f"Should not call API fallback when latest.json succeeds: {url}")
+
+        with mock.patch("app.updater.urllib.request.urlopen", side_effect=_fake_urlopen):
+            result = latest_update("0.6.9", prefer_lite=True)
+        self.assertIsNotNone(result)
+        self.assertTrue(result[1].endswith("LingYi-0.7.2-win64-lite.zip"))
+        self.assertEqual(len(requested_urls), 1)
+        self.assertTrue(requested_urls[0].endswith("/latest.json"))
+
+    def test_latest_update_falls_back_to_api_when_manifest_unavailable(self):
+        release = _make_release("0.7.2", include_lite=False, include_full=True)
+
+        def _fake_urlopen(req, timeout=10):
+            url = req.full_url if hasattr(req, "full_url") else str(req)
+            if url.endswith("latest.json"):
+                raise OSError("manifest unavailable")
+            return _FakeResponse(release)
+
+        with mock.patch("app.updater.urllib.request.urlopen", side_effect=_fake_urlopen):
+            result = latest_update("0.6.9", prefer_lite=True)
+        self.assertIsNotNone(result)
+        self.assertTrue(result[1].endswith("LingYi-0.7.2-win64.zip"))
+
+
 if __name__ == "__main__":
     unittest.main()
